@@ -6,6 +6,23 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
+    @media(max-width:700px){
+  header{padding:8px 10px;gap:6px}
+  header>b{font-size:15px;border:0;padding:0;width:100%}
+  #nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+  header>span[style]{display:none}
+  #who{font-size:11px;color:#667085;overflow-wrap:anywhere}
+  main{padding:8px}
+  .c{padding:10px;border-radius:14px}
+  button{padding:8px 12px;font-size:13px}
+  input,select,textarea{font-size:16px}
+  .pr label{font-size:13px;display:inline-flex;align-items:center;gap:4px;min-height:32px}
+  .pr select,#df{max-width:100%}
+  table{font-size:12px}th,td{padding:6px}
+  th:first-child,td:first-child{position:sticky;left:0;background:#fff;box-shadow:1px 0 0 #e2e6ef}
+  th:first-child{background:#eaf0fc}tr.s td:first-child{background:#fef6d8}
+  #sh2 .ch{height:420px!important}
+}
 :root{--br:#1d4ed8;--br2:#0ea5e9;--bg:#f1f3f8;--bd:#e2e6ef;--tx:#101828}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Prompt,sans-serif}
 header{position:sticky;top:0;z-index:5;background:#fff;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 20px;box-shadow:0 2px 10px #0001}
@@ -169,6 +186,39 @@ draw=(id,cfg)=>{
   $('#gp').onclick=async()=>{
     const c=await html2canvas(wrap,{scale:2,backgroundColor:'#fff'}),a=document.createElement('a');
     a.href=c.toDataURL('image/png');a.download=`graph_${MO.m}_${day.d}.png`;a.click();
+  };
+};
+})();
+
+(()=>{
+const prevDraw=draw;
+draw=(id,cfg)=>{
+  prevDraw(id,cfg);
+  if(id!='#mc'||innerWidth>700)return;
+  const ch=CH[CH.length-1],o=ch.options;
+  o.layout.padding.right=MO.view=='trend'?58:8;
+  o.plugins.legend.labels.padding=10;
+  o.plugins.legend.labels.font={size:12,family:'Prompt'};
+  o.scales.x.ticks.font={size:10,family:'Prompt'};
+  o.scales.y.ticks={font:{size:10},callback:v=>Math.abs(v)>=1000?v/1000+'k':v};
+  ch.update();
+
+  // มือถือ: แสดงรูปก่อน แล้วกดแชร์หรือแตะค้างเพื่อบันทึก
+  const btn=$('#gp');if(!btn)return;
+  btn.onclick=async()=>{
+    const cv=await html2canvas(btn.parentNode.nextElementSibling,{scale:2,backgroundColor:'#fff'});
+    cv.toBlob(blob=>{
+      const file=new File([blob],`graph_${MO.m}.png`,{type:'image/png'}),url=URL.createObjectURL(blob);
+      const box=document.createElement('div');
+      box.style.cssText='position:fixed;inset:0;z-index:20;background:#000d;overflow:auto;padding:12px;text-align:center';
+      box.innerHTML=`<p><button id="sv1" class="p">📤 แชร์ / บันทึก</button> <button id="sv2">ปิด</button></p><p style="color:#fff">หรือแตะค้างที่รูปเพื่อบันทึก</p><img src="${url}" style="max-width:100%">`;
+      document.body.append(box);
+      $('#sv2').onclick=()=>{box.remove();URL.revokeObjectURL(url)};
+      $('#sv1').onclick=async()=>{
+        if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}}
+        else{const a=document.createElement('a');a.href=url;a.download=file.name;a.click()}
+      };
+    });
   };
 };
 })();
