@@ -97,66 +97,81 @@ ROLE=ck(await sb.from('profiles').select('role').eq('id',session.user.id).maybeS
 if(ROLE=='none'){$('#m').textContent='บัญชีนี้ยังไม่มีสิทธิ์';return}render()}catch(e){$('#m').innerHTML=`<div class="c">${esc(e.message)}<br>ถ้าไม่พบตาราง ให้รัน mill_setup.sql ก่อน</div>`}}
 start();
 
+<!-- เมนูดั๊มข้อมูลประจำวัน : วางทั้งก้อนนี้ก่อนบรรทัด </body></html> -->
+<!-- กราฟแบบใหม่ : วางก่อน </body></html> (ต่อจากโค้ดเมนูดั๊มได้เลย) -->
 
 (()=>{
-const millRender=render;
-let Q=[],ERR=[],MSG='';
+const oldDraw=draw;
+let NUM=true;
+const C=['#dc2626','#2563eb','#16a34a','#f59e0b','#9333ea','#0891b2','#475569'];
+const txt=v=>f(v,Math.abs(v)>999?0:2);
 
-function nav(){
-  if(!['editor','admin'].includes(ROLE))return;
-  let n=$('#nav');
-  if(!n){n=document.createElement('span');n.id='nav';$('header>b').after(n)}
-  n.innerHTML=[['mill','📊 โรงงานข้างเคียง'],['dump','📥 ดั๊มข้อมูลประจำวัน']]
-    .map(([v,t])=>`<button data-v2="${v}" class="${V==v?'on':''}">${t}</button>`).join(' ');
-  n.querySelectorAll('button').forEach(b=>b.onclick=()=>{V=b.dataset.v2;MSG='';render()});
-}
-
-async function dump(){
-  if(!ML){
-    $('#m').innerHTML='<div class="c">กำลังโหลด...</div>';
-    try{ML=await all('bp_mill',['d'])}catch(e){$('#m').innerHTML=`<div class="c">${esc(e.message)}</div>`;return}
-    if(V!='dump')return;
-  }
-  const has=d=>ML.some(r=>r.d==d);
-  const preview=Q.map(x=>{
-    const t=x.rows.find(r=>r.mill=='รวมผล')||{};
-    return tr([th(x.d),esc(x.file),x.rows.length,f(t.cane),f(t.cane_cum),has(x.d)?'⚠️ แทนที่ของเดิม':'ใหม่'])
-  }).join('');
-  const saved=[...ML].reverse().map(r=>tr([th(r.d),r.rows.length,r.updated_at?new Date(r.updated_at).toLocaleString('th-TH'):'–'])).join('');
-  $('#m').innerHTML=`<div class="c"><h3>ดั๊มข้อมูลไฟล์ประจำวัน</h3>
-<p>เลือกได้หลายไฟล์พร้อมกัน (.xls, .xlsx)</p><input type="file" id="df" accept=".xls,.xlsx" multiple>
-<p style="white-space:pre-wrap">${esc(MSG)}</p>
-${ERR.length?`<p style="color:#dc2626;white-space:pre-wrap">${esc(ERR.join('\n'))}</p>`:''}
-${Q.length?table(['ข้อมูลวันที่','ไฟล์','แถว','รวมผล: อ้อยประจำวัน (ตัน)','รวมผล: อ้อยสะสม (ตัน)','สถานะ'],preview)+'<p><button class="p" id="ds">💾 บันทึกลงฐานข้อมูล</button> <button id="dc">ยกเลิก</button></p>':''}
-</div><div class="c"><h3>ข้อมูลที่บันทึกแล้ว (${ML.length} วัน)</h3>${table(['ข้อมูลวันที่','แถว','บันทึกล่าสุด'],saved)}</div>`;
-
-  $('#df').onchange=async e=>{
-    const m=new Map;ERR=[];MSG='';
-    for(const file of e.target.files){
-      try{
-        const x=parseMill(XLSX.read(await file.arrayBuffer()));
-        if(m.has(x.d))ERR.push(`${m.get(x.d).file}: วันที่ซ้ำกับ ${file.name} จะใช้ไฟล์หลัง`);
-        m.set(x.d,{...x,file:file.name});
-      }catch(z){ERR.push(`${file.name}: ${z.message}`)}
+const labels={id:'nums',afterDatasetsDraw(ch){
+  if(!NUM)return;
+  const x=ch.ctx,trend=MO.view=='trend',line=MO.type=='line',ends=[];
+  x.save();x.font='600 13px Prompt,sans-serif';x.textBaseline='middle';
+  ch.data.datasets.forEach((ds,i)=>{
+    if(!ch.isDatasetVisible(i))return;
+    const pts=ch.getDatasetMeta(i).data;
+    if(trend&&line){
+      let j=ds.data.length-1;while(j>=0&&ds.data[j]==null)j--;
+      if(j>=0)ends.push({x:pts[j].x,y:pts[j].y,t:txt(ds.data[j]),c:ds.borderColor});
+      return;
     }
-    Q=[...m.values()].sort((a,b)=>a.d.localeCompare(b.d));
-    render();
-  };
-  if(!Q.length)return;
-  $('#dc').onclick=()=>{Q=[];ERR=[];render()};
-  $('#ds').onclick=async e=>{
-    const old=Q.filter(x=>has(x.d)).map(x=>th(x.d));
-    if(old.length&&!confirm(`แทนที่ข้อมูลเดิมของวันที่ ${old.join(', ')} ?`))return;
-    e.target.disabled=true;
-    try{
-      const updated_at=new Date().toISOString();
-      ck(await sb.from('bp_mill').upsert(Q.map(({file,...x})=>({...x,updated_at})),{onConflict:'d'}));
-      MSG=`✅ บันทึกแล้ว ${Q.length} วัน`;MO.d=Q[Q.length-1].d;Q=[];ERR=[];ML=null;render();
-    }catch(z){e.target.disabled=false;alert(z.message)}
-  };
-}
+    pts.forEach((p,j)=>{
+      const v=ds.data[j];if(v==null)return;
+      x.fillStyle='#101828';x.save();x.translate(p.x,p.y-8);
+      if(!line&&p.width<x.measureText(txt(v)).width){x.rotate(-Math.PI/2);x.textAlign='left'}
+      else{x.textAlign='center';if(line&&i)x.translate(0,-12*i)}
+      x.fillText(txt(v),0,0);x.restore();
+    });
+  });
+  // ตัวเลขปลายเส้น: ขยับไม่ให้ทับกัน
+  ends.sort((a,b)=>a.y-b.y);
+  ends.forEach((e,i)=>{if(i)e.y=Math.max(e.y,ends[i-1].y+17)});
+  x.textAlign='left';
+  ends.forEach(e=>{x.fillStyle=e.c;x.fillText(e.t,e.x+9,e.y)});
+  x.restore();
+}};
 
-render=()=>{nav();if(V=='dump'){CH.forEach(c=>c.destroy());CH=[];dump()}else millRender()};
+draw=(id,cfg)=>{
+  if(id!='#mc')return oldDraw(id,cfg);
+  const card=$('#sh2'),box=$(id).parentNode,day=ML.find(r=>r.d==MO.d)||ML[ML.length-1];
+  const names=day.rows.map(r=>r.mill);
+
+  const bar=document.createElement('div');
+  bar.className='pr';bar.setAttribute('data-html2canvas-ignore','');
+  bar.innerHTML=`<button id="gn" class="${NUM?'on':''}">${NUM?'🔢 แสดงตัวเลข':'ไม่แสดงตัวเลข'}</button><button id="gp" class="p">🖼 บันทึกกราฟ PNG</button>`;
+
+  const wrap=document.createElement('div');
+  wrap.style.cssText='background:#fff;padding:8px';
+  wrap.append(card.querySelector('h3'));
+  const blocks=document.createElement('div');
+  blocks.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px';
+  blocks.innerHTML=day.rows.filter(r=>!MO.off.has(r.mill)).map(r=>{
+    const c=val(r,MO.m,1),d=val(r,MO.m,0),col=C[names.indexOf(r.mill)%7];
+    return `<div style="border:1px solid #e2e6ef;border-top:4px solid ${col};border-radius:12px;padding:8px 12px"><small>${esc(r.mill)} · สะสม</small><div style="font-size:22px;font-weight:700;color:${col}">${c==null?'–':txt(c)}</div><small>ประจำวัน ${d==null?'–':txt(d)}</small></div>`;
+  }).join('');
+  wrap.append(blocks,box);
+  card.prepend(bar,wrap);
+  box.style.height=innerWidth<700?'440px':'580px';
+
+  cfg.plugins=[labels];
+  cfg.data.datasets.forEach(s=>Object.assign(s,MO.type=='line'?{borderWidth:3,pointRadius:4,tension:.25}:{borderRadius:6,maxBarThickness:60}));
+  cfg.options={
+    layout:{padding:{top:55,right:MO.view=='trend'?80:20}},
+    plugins:{legend:{position:'bottom',labels:{usePointStyle:true,padding:18,font:{size:14,family:'Prompt'}}}},
+    scales:{x:{grid:{display:false},ticks:{font:{size:13,family:'Prompt'}}},y:{beginAtZero:true,grid:{color:'#eef0f5'}}}
+  };
+  oldDraw(id,cfg);
+
+  $('#gn').onclick=()=>{NUM=!NUM;render()};
+  $('#gp').onclick=async()=>{
+    const c=await html2canvas(wrap,{scale:2,backgroundColor:'#fff'}),a=document.createElement('a');
+    a.href=c.toDataURL('image/png');a.download=`graph_${MO.m}_${day.d}.png`;a.click();
+  };
+};
 })();
+
 
 </script></body></html>
