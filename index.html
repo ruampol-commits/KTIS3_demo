@@ -21,6 +21,8 @@
 :is(#sum,#dat) tbody tr:hover td{background:#eff6ff}
 :is(#sum,#dat) tbody tr.k td{background:#fff4e8}
 :is(#sum,#dat) tbody tr.t td{background:#fde68a;font-weight:700;font-size:16px}
+/* เอาโลโก้ออกทั้งการ์ด กราฟเคลื่อนไหว และเมนู */
+.card img,.card .ph,.row .logo,#nav button[data-v2=logos]{display:none!important}
 
 :is(#sum,#dat){margin:14px 0}
 :is(#sum,#dat) table{border-collapse:collapse;border:2px solid #334155;font-size:15px;box-shadow:0 8px 24px #0f172a14}
@@ -366,6 +368,43 @@ Chart.register({id:'glowPick',
   },
   afterDatasetDraw(ch,{meta}){if(meta.glow){ch.ctx.restore();meta.glow=false}}
 });
+
+// กราฟซ้อน ประจำวัน + สะสม : ตัวที่เน้นอยู่หน้า อีกตัวอยู่หลังและจางลง
+let FOCUS=0; // 0 = เน้นประจำวัน, 1 = เน้นสะสม
+const nums0=nums.afterDatasetsDraw;
+nums.afterDatasetsDraw=function(ch){
+  if(MO.mode!='both')return nums0.apply(this,arguments);
+  if(!NUM)return;
+  const x=ch.ctx,small=innerWidth<700,list=[];
+  ch.data.datasets.forEach((d,i)=>{
+    if(!ch.isDatasetVisible(i))return;
+    const pts=ch.getDatasetMeta(i).data,end=ch.config.type=='line'&&MO.view=='trend';
+    let last=d.data.length-1;while(last>=0&&d.data[last]==null)last--;
+    pts.forEach((p,j)=>{if(d.data[j]!=null&&(!end||j==last))list.push({g:end?'end':j,x:end?p.x+10:p.x,y:end?p.y:p.y-9,t:txt(d.data[j]),f:d.focus,c:end?d.base:'#101828',end})});
+  });
+  x.save();x.textBaseline='middle';
+  const placed={};
+  list.sort((a,b)=>b.y-a.y).forEach(o=>{ // เลื่อนตัวเลขไม่ให้ทับกัน
+    const prev=placed[o.g];if(prev!=null&&prev-o.y<15)o.y=prev-15;placed[o.g]=o.y;
+    x.globalAlpha=o.f?1:.55;x.font=`${o.f?700:500} ${(small?9:12)+(o.f?1:0)}px Prompt`;
+    x.fillStyle=o.c;x.textAlign=o.end?'left':'center';x.fillText(o.t,o.x,o.y);
+  });
+  x.restore();
+};
+function overlay(rows){
+  if(MO.mode!='both'||!CH)return;
+  const line=MO.type=='line',trend=MO.view=='trend';
+  const make=(label,base,c,data,hl)=>{const on=c==FOCUS,col=on?base:base+'66';
+    return{label,data,base,focus:on,order:on?0:1,borderColor:col,backgroundColor:col,
+      borderWidth:line?(on?4:2):0,borderDash:on&&hl?[10,5]:[],pointRadius:on?5:3,tension:.25,borderRadius:6,
+      grouped:false,barPercentage:on?.55:.9,maxBarThickness:on?42:74}};
+  const name=c=>c?'สะสม':'ประจำวัน';
+  CH.data.datasets=trend
+    ?rows.flatMap(r=>[0,1].map(c=>make(`${r.mill} ${name(c)}`,color(r.mill),c,ML.map(d=>{const y=d.rows.find(z=>z.mill==r.mill);return y?val(y,MO.m,c):null}),isHL(r.mill))))
+    :[0,1].map(c=>make(name(c),c?'#f59e0b':'#2563eb',c,rows.map(r=>val(r,MO.m,c)),false));
+  CH.update();
+  const h=$('#gx h3');if(h)h.textContent=`${MET[MO.m][0]} · ${trend?'แนวโน้มรายวัน':h.textContent.split(' · ')[1]} · เน้น${name(FOCUS)}`;
+}
 mill=function(){
   mill0();
   const day=ML.find(r=>r.d==MO.d)||ML[ML.length-1],sh=$('#sh'),data=sh.querySelector('.tw');
@@ -385,6 +424,12 @@ mill=function(){
   if(MO.type=='line'){
     $('#c1').closest('.c').insertAdjacentHTML('beforeend',`<div class="pr" style="margin:10px 0 0"><b>เส้นเด่น:</b>${rows.map(r=>`<label><input type="checkbox" data-hl="${esc(key(r.mill))}" ${isHL(r.mill)?'checked':''}> <span style="color:${color(r.mill)};font-weight:600">${esc(r.mill)}</span></label>`).join('')}</div>`);
     $$('[data-hl]').forEach(x=>x.onchange=()=>{x.checked?HL.add(x.dataset.hl):HL.delete(x.dataset.hl);render()});
+  }
+  // ปุ่มเลือกตัวที่เน้น (เลือกได้อย่างเดียว)
+  if(MO.mode=='both'){
+    $('#c1').closest('.c').insertAdjacentHTML('beforeend',`<div class="pr" style="margin:10px 0 0"><b>กราฟซ้อน เน้น:</b>${['ประจำวัน','สะสม'].map((t,i)=>`<label><input type="radio" name="fc" value="${i}" ${FOCUS==i?'checked':''}> ${t}</label>`).join('')}</div>`);
+    $$('[name=fc]').forEach(x=>x.onchange=()=>{FOCUS=+x.value;render()});
+    overlay(rows);
   }
   // แต่งตารางข้อมูลเดิม: สีหัวตาราง (ประจำวันน้ำเงิน / สะสมส้ม) และแถวสำคัญ
   data.id='dat';
