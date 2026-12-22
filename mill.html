@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>อ้อยเข้าหีบโรงงานข้างเคียง KTIS 3</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{--br:#1d4ed8;--br2:#0ea5e9;--bg:#f1f3f8;--bd:#e2e6ef;--tx:#101828}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Prompt,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#fff;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 20px;box-shadow:0 2px 10px #0001}
+header>b{font-size:18px;border-right:3px solid var(--br);padding-right:14px}header b span{color:var(--br)}
+button,input,select{font:inherit;border:1px solid var(--bd);border-radius:99px;padding:6px 14px;background:#fff;color:var(--tx);cursor:pointer}
+button.on,button.p{background:var(--br);color:#fff;border-color:var(--br)}
+main{max-width:1200px;margin:auto;padding:16px}.g{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin-bottom:14px}
+.c{background:#fff;border:1px solid var(--bd);border-radius:18px;padding:14px 18px;box-shadow:0 2px 10px #0000000a;margin-bottom:14px;min-width:0}.g>.c{margin:0}
+h3{margin:0 0 8px;font-size:16px}.n{font-size:34px;font-weight:700;color:var(--br);line-height:1.3}
+.hero{min-height:250px;border-radius:18px;padding:24px;color:#fff;margin-bottom:14px;background:linear-gradient(90deg,#0b1a3aee,#0b1a3a88 50%,#0b1a3a11),none center/cover;text-shadow:0 1px 6px #000}
+.hero .n{color:#fff;font-size:58px;text-shadow:0 0 24px #38bdf8aa}
+.bar{height:9px;background:#e8ebf2;border-radius:9px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--br),#22c55e);border-radius:9px}
+.ch{position:relative;height:280px}.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 9px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}th{background:#eaf0fc}th:first-child,td:first-child,.l{text-align:left}tr.s td{font-weight:700;background:#fef6d8}
+.top{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+.top .hero{margin:0;min-height:170px;padding:16px 20px;cursor:pointer}.top .hero .n{font-size:40px}.t{margin:0;border-top:3px solid var(--br2);animation:up .5s both}.t h3{font-size:14px;margin:0}.t .n{font-size:26px}.t u{font-size:13px;text-decoration:none;color:#667085}.t .bar{margin:6px 0}
+[data-r]{transition:.2s}[data-r]:hover{transform:translateY(-4px);box-shadow:0 12px 28px #1d4ed840}.g4 .t{cursor:pointer}.go{display:block;font-size:13px;margin-top:6px;font-weight:600}.g4 .go{color:var(--br)}
+.no{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:var(--br);color:#fff;font-style:normal;margin-right:8px}
+#md{display:none;position:fixed;inset:0;z-index:9;background:#0a1228b3;backdrop-filter:blur(6px);overflow:auto;padding:3vh 12px}#md.on{display:block}
+.bx{max-width:980px;margin:auto;background:linear-gradient(160deg,#0f1f45,#0a1228);color:#fff;border:1px solid #3b6fd9;border-radius:22px;overflow:hidden;box-shadow:0 24px 70px #000a;animation:pop .45s cubic-bezier(.2,.9,.3,1.2) both}
+.dh{position:relative;padding:40px 22px 14px;background:linear-gradient(#0f1f4533,#0f1f45f5),none center/cover}.dh h2{margin:0;font-size:28px}.dh button{position:absolute;right:14px;top:14px}.db{padding:14px 20px}
+.pr{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.st>div{background:#ffffff10;border:1px solid #ffffff1c;border-radius:12px;padding:8px 12px}.st small{display:block;color:#a9bce6}.st b{font-size:21px;color:#5ee7ff}
+.bx th{background:#1c3470}.bx th,.bx td{border-color:#ffffff1c}.bx .ch{height:220px}.fl{stroke-dasharray:8 12;animation:fl 1s linear infinite}.pu{animation:pu 1.8s ease-in-out infinite}
+@keyframes fl{to{stroke-dashoffset:-20}}@keyframes pu{50%{opacity:.7}}@keyframes pop{from{opacity:0;transform:translateY(40px) scale(.92)}}@keyframes up{from{opacity:0;transform:translateY(12px)}}
+@media(max-width:800px){.top,.g4{grid-template-columns:1fr 1fr}.top .hero{grid-column:1/-1}.st{grid-template-columns:1fr 1fr}}
+@media print{#md{display:none!important}}
+input,textarea{cursor:text}textarea{width:100%;font:inherit;border:1px solid var(--bd);border-radius:12px;padding:8px}.er{display:grid;grid-template-columns:2fr 1.3fr 2fr .7fr .9fr auto;gap:6px;margin-bottom:6px}.er input{min-width:0;border-radius:10px}.sv{position:sticky;bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}@media(max-width:700px){.er{grid-template-columns:1fr 1fr}}
+[data-k]{cursor:pointer;transition:.2s}[data-k]:hover{transform:translateY(-4px);box-shadow:0 12px 28px #1d4ed840}.fx{background:#ffffff12;border:1px solid #ffffff22;border-radius:12px;padding:10px 14px;margin-bottom:10px}.fx small{display:block;color:#a9bce6}.fx b{font-size:20px;color:#5ee7ff}.bx tr.s td{background:#22407f;color:#fff}
+@media print{header,.np{display:none!important}body{background:#fff}}
+</style></head><body><header><b>KTIS 3 <span>อ้อยเข้าหีบโรงงานข้างเคียง</span></b><span style="flex:1"></span><span id="who"></span></header>
+<main id="m">กำลังโหลด...</main>
+<script>
+const sb=supabase.createClient('https://ouiidxudnbscigzhfkvq.supabase.co','sb_publishable_nhODQDqcW0bcVwVXq_opTA_wnhMigGC');
+const $=s=>document.querySelector(s),f=(n,d=2)=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}),th=d=>d?`${d.slice(8)}/${d.slice(5,7)}/${+d.slice(0,4)+543}`:'–';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`),sum=(a,k)=>a.reduce((x,r)=>x+ +r[k],0),uq=(a,k)=>[...new Set(a.map(r=>r[k]))].sort();
+let V='mill',ROLE,CH=[];
+const ck=r=>{if(r.error)throw new Error(r.error.message);return r.data};
+async function all(t,keys){let a=[];for(let i=0;;i+=1000){let q=sb.from(t).select('*');keys.forEach(k=>q=q.order(k));const d=ck(await q.range(i,i+999));a=a.concat(d);if(d.length<1000)return a}}
+const table=(h,rows)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+const tr=(c,cl='')=>`<tr class="${cl}">${c.map(x=>`<td>${x}</td>`).join('')}</tr>`;
+function draw(id,cfg){cfg.options=Object.assign({responsive:true,maintainAspectRatio:false},cfg.options);CH.push(new Chart($(id),cfg))}
+const flow=a=>group(a,r=>[r.dest_code,r.dest,r.rate_note].join('|')).map(x=>{const[c,n,k]=x.k.split('|');return tr([esc(c+'-'+n),esc(k)||'–',f(x.trips,0),f(x.tons)])}).join('');
+const byDay=a=>uq(a,'d').reverse().map(d=>{const x=a.filter(r=>r.d==d);return`<div class="c"><h3>วันที่ ${th(d)} · ${f(sum(x,'trips'),0)} เที่ยว · ${f(sum(x,'tons'))} ตัน — แต่ละประเภทไปไหนบ้าง</h3>${table(['ปลายทาง','ระยะทาง','เที่ยว','ตัน'],PL(x).map(([c,n])=>{const y=x.filter(r=>r.product_code==c);return tr([esc(no(c)+'. '+n),'',f(sum(y,'trips'),0),f(sum(y,'tons'))],'s')+flow(y)}).join(''))}</div>`}).join('');
+function sums(){const rs=R.filter(inR),g=k=>{const m=new Map;rs.forEach(r=>(r.summary?.[k]||[]).forEach(x=>{const y=m.get(x.n)||{trips:0,tons:0};y.trips+=+x.trips;y.tons+=+x.tons||0;m.set(x.n,y)}));return[...m]};
+return`<div class="g"><div class="c"><h3>สรุป By Product ตามปลายทาง</h3>${table(['รายการ','เที่ยว','ตัน'],g('dest').map(([n,x])=>tr([esc(n),f(x.trips,0),f(x.tons)],n.startsWith('รวม')?'s':'')).join(''))}</div><div class="c"><h3>สรุปตามระยะทาง</h3>${table(['ระยะทาง','จำนวน (เที่ยว)'],g('dist').map(([n,x])=>tr([esc(n),f(x.trips,0)])).join(''))}</div></div>`}
+const no=c=>c>80&&c<90?c-80:c,km=r=>parseFloat(r.rate_note)||0,pill=()=>[['all','ทั้งหมด'],[1,'วันล่าสุด'],[3,'3 วัน'],[7,'7 วัน']].map(([v,t])=>`<button data-p="${v}">${t}</button>`).join(' ');
+const tile=(t,v,u,s,attr='')=>`<div class="c t" ${attr}><small>${t}</small><div class="n">${v} <u>${u}</u></div><small>${s}</small></div>`;
+
+const MM=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const MET={cane:['อ้อยเข้าหีบ (ตัน)','cane'],ccs:['CCS','ccs'],xc:['อ้อย × CCS','cane','ccs'],sugar:['% น้ำตาล','sugar'],xs:['อ้อย × Sugar','cane','sugar'],yl:['Yield / C.C.S','sugar','ccs']};
+const val=(r,m,c)=>{const g=k=>r[k+(c?'_cum':'')],a=g(MET[m][1]),b=g(MET[m][2]);if(a==null)return null;if(m=='xc'||m=='xs')return b==null?null:a*b;if(m=='yl')return b?a/b:null;return a};
+function parseMill(wb){const S=v=>String(v??'').trim(),N=v=>{const t=S(v).replace(/,/g,'');return t===''||isNaN(t)?null:+t};let best;
+for(const s of wb.SheetNames.filter(n=>n.includes('ข้างเคียง'))){const a=XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,defval:''});
+const m=a.slice(0,6).flat().map(S).join(' ').match(/วันที่\s*(\d{1,2})\s*\/\s*([ก-๙.]+)\s*\/\s*(\d{4})/);let h,c;a.some((r,i)=>{const j=r.findIndex(v=>S(v)=='ชื่อโรงงาน');if(j>=0){h=i;c=j;return true}});
+if(!m||h==null)continue;const mo=MM.indexOf(m[2])+1;if(!mo)continue;const d=`${m[3]-543}-${String(mo).padStart(2,'0')}-${m[1].padStart(2,'0')}`,rows=[],notes=[];let end=false;
+for(const r of a.slice(h+1)){const n=S(r[c]);if(end){const t=r.slice(c,c+8).map(S).filter(Boolean).join(' ');if(t&&!t.startsWith('หมายเหตุ :'))notes.push(t);continue}
+if(!n)continue;const v=[1,2,3,4,5,6].map(k=>N(r[c+k]));rows.push({mill:n,cane:v[0],cane_cum:v[1],ccs:v[2],ccs_cum:v[3],sugar:v[4],sugar_cum:v[5]});if(n.startsWith('รวมภาค'))end=true}
+if(rows.length&&(!best||d>best.d))best={d,rows,notes:notes.join('\n')}}
+if(!best)throw new Error('ไม่พบตารางโรงงานข้างเคียงในไฟล์');return best}
+let ML,MO={m:'sugar',mode:'both',type:'bar',view:'mill',d:'',all:false,off:new Set};
+async function mill(){const edit=['editor','admin'].includes(ROLE);
+if(!ML){$('#m').innerHTML='<div class="c">กำลังโหลด...</div>';try{ML=await all('bp_mill',['d'])}catch(e){$('#m').innerHTML=`<div class="c">${esc(e.message)}<br>รันไฟล์ mill_setup.sql ก่อน</div>`;return}if(V!='mill')return}
+const imp=edit?'<div class="c np"><b>นำเข้าไฟล์สรุปโรงงานข้างเคียง</b> <input type="file" id="mf" accept=".xls,.xlsx"></div>':'';
+const bind=()=>{if(edit)$('#mf').onchange=async e=>{try{const x=parseMill(XLSX.read(await e.target.files[0].arrayBuffer()));if(!confirm(`บันทึกข้อมูลวันที่ ${th(x.d)} · ${x.rows.length} แถว${ML.some(r=>r.d==x.d)?' (แทนที่ของเดิม)':''} ?`))return;ck(await sb.from('bp_mill').upsert(x,{onConflict:'d'}));MO.d=x.d;ML=null;render()}catch(z){alert(z.message)}}};
+if(!ML.length){$('#m').innerHTML=imp||'<div class="c">ยังไม่มีข้อมูล</div>';bind();return}
+const day=ML.find(r=>r.d==MO.d)||ML[ML.length-1],names=day.rows.map(r=>r.mill),show=day.rows.filter(r=>!MO.off.has(r.mill)),mi=n=>names.indexOf(n),MC=['#dc2626','#2563eb','#16a34a','#f59e0b','#9333ea','#0891b2','#475569'];
+const modes=MO.mode=='both'?[0,1]:[MO.mode=='cum'?1:0],ml=c=>c?'สะสม':'ประจำวัน',fv=v=>v==null?'ปิดหีบ/ไม่มี':f(v),trend=MO.view=='trend',tc=MO.mode=='cum'?1:0;
+const pl=(k,list)=>list.map(([v,t])=>`<button data-o="${k}" data-v="${v}" class="${MO[k]==v?'on':''}">${t}</button>`).join('');
+const cols=MO.all?Object.keys(MET):[MO.m];
+$('#m').innerHTML=`${imp}<div class="c np"><div class="pr"><label>ข้อมูล <select id="mm">${Object.entries(MET).map(([k,v])=>`<option value="${k}" ${k==MO.m?'selected':''}>${v[0]}</option>`).join('')}</select></label><label>วันที่ <select id="md2">${ML.map(r=>`<option value="${r.d}" ${r.d==day.d?'selected':''}>${th(r.d)}</option>`).reverse().join('')}</select></label></div>
+<div class="pr">${pl('mode',[['day','ประจำวัน'],['cum','สะสม'],['both','ทั้งคู่']])}　${pl('type',[['bar','📊 แท่ง'],['line','📈 เส้น']])}　${pl('view',[['mill','เทียบโรงงาน'],['trend','แนวโน้มรายวัน']])}</div>
+<div class="pr">${names.map((n,i)=>`<label><input type="checkbox" data-n="${i}" ${MO.off.has(n)?'':'checked'}> ${esc(n)}</label>`).join('')}</div>
+<button id="mp">🖼 บันทึกรูป</button> <button id="mx">⬇ Excel</button> <button id="mt">${MO.all?'แสดงเฉพาะที่เลือก':'แสดงทุกคอลัมน์'}</button></div>
+<div class="c" id="sh2"><h3>${MET[MO.m][0]} · ${trend?'แนวโน้มรายวัน ('+ml(tc)+')':'วันที่ '+th(day.d)}</h3><div class="ch" style="height:360px"><canvas id="mc"></canvas></div>
+${table(['โรงงาน',...cols.flatMap(k=>modes.map(c=>MET[k][0]+' '+ml(c)))],show.map(r=>tr([esc(r.mill),...cols.flatMap(k=>modes.map(c=>fv(val(r,k,c))))],r.mill.startsWith('รวม')?'s':'')).join(''))}<p style="white-space:pre-wrap"><small>${esc(day.notes)}</small></p></div>`;
+const labels={id:'v',afterDatasetsDraw(ch){if(trend)return;const x=ch.ctx;x.save();x.font='600 11px Prompt';x.textAlign='center';x.fillStyle='#101828';ch.data.datasets.forEach((ds,i)=>ch.getDatasetMeta(i).data.forEach((p,j)=>{const v=ds.data[j];if(v!=null)x.fillText(f(v,v>999?0:2),p.x,p.y-6-(MO.type=='line'&&i?12:0))}));x.restore()}};
+draw('#mc',{type:MO.type,plugins:[labels],data:trend?{labels:ML.map(r=>th(r.d)),datasets:show.map(s=>({label:s.mill,borderColor:MC[mi(s.mill)%7],backgroundColor:MC[mi(s.mill)%7],data:ML.map(r=>{const x=r.rows.find(y=>y.mill==s.mill);return x?val(x,MO.m,tc):null})}))}:{labels:show.map(r=>r.mill),datasets:modes.map(c=>({label:ml(c),backgroundColor:c?'#f59e0b':'#2563eb',borderColor:c?'#f59e0b':'#2563eb',borderRadius:6,data:show.map(r=>val(r,MO.m,c))}))},options:{layout:{padding:{top:20}}}});
+bind();const set=(k,v)=>{MO[k]=v;render()};
+document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>set(b.dataset.o,b.dataset.v));
+$('#mm').onchange=e=>set('m',e.target.value);$('#md2').onchange=e=>set('d',e.target.value);$('#mt').onclick=()=>set('all',!MO.all);
+document.querySelectorAll('[data-n]').forEach(x=>x.onchange=()=>{const n=names[x.dataset.n];x.checked?MO.off.delete(n):MO.off.add(n);render()});
+$('#mp').onclick=async()=>{const c=await html2canvas($('#sh2'),{scale:2}),l=document.createElement('a');l.href=c.toDataURL();l.download='mill_'+day.d+'.png';l.click()};
+$('#mx').onclick=()=>XLSX.writeFile((()=>{const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.table_to_sheet($('#sh2 table')),'โรงงาน');return w})(),'mill_'+day.d+'.xlsx')}
+
+function render(){CH.forEach(c=>c.destroy());CH=[];mill()}
+async function start(){try{const{data:{session}}=await sb.auth.getSession();
+if(!session){$('#m').innerHTML='<div class="c" style="max-width:380px;margin:auto"><h3>เข้าสู่ระบบ</h3><p><input id="em" placeholder="อีเมล"></p><p><input id="pw" type="password" placeholder="รหัสผ่าน"></p><button class="p" id="lg">เข้าสู่ระบบ</button></div>';
+$('#lg').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});r.error?alert(r.error.message):start()};return}
+ROLE=ck(await sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle())?.role||'none';$('#who').textContent=session.user.email+' · '+ROLE;
+if(ROLE=='none'){$('#m').textContent='บัญชีนี้ยังไม่มีสิทธิ์';return}render()}catch(e){$('#m').innerHTML=`<div class="c">${esc(e.message)}<br>ถ้าไม่พบตาราง ให้รัน mill_setup.sql ก่อน</div>`}}
+start();
+</script></body></html>
