@@ -7,6 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 
+#sum{margin:12px 0}
 #sum table{border-collapse:collapse;border:2px solid #101828}
 #sum th,#sum td{border:1px solid #101828;padding:7px 10px;text-align:right;white-space:nowrap;background:#dce6f2;color:#e00000;font-weight:600}
 #sum th{background:#fff;color:#101828;text-align:center}
@@ -328,23 +329,25 @@ const SHOW={sum:true,data:true},mill0=mill;
 mill=function(){
   mill0();
   const day=ML.find(r=>r.d==MO.d)||ML[ML.length-1],sh=$('#sh'),data=sh.querySelector('.tw');
-  const G=[['อ้อย','cane'],['CCS','ccs'],['น้ำตาล','sugar']],v=x=>x==null?'ปิดหีบ':f(x);
+  // ใช้ตัวเลือกชุดเดียวกับตารางเดิม: วันที่, โรงงานที่ติ๊ก, ประจำวัน/สะสม
+  const rows=day.rows.filter(r=>!MO.off.has(r.mill)),modes=MO.mode=='both'?['','_cum']:[MO.mode=='cum'?'_cum':''];
+  const G=[['อ้อย','cane'],['CCS','ccs'],['น้ำตาล','sugar']],v=x=>x==null?'ปิดหีบ/ไม่มี':f(x);
   const cls=n=>total(n)?'t':key(n)=='รวมผล'?'k':n.startsWith('มิตร')?'n':'';
-  sh.insertAdjacentHTML('beforebegin',`<div class="c"><div class="pr" style="margin:0"><label><input type="checkbox" id="c1"> ตารางสรุป</label><label><input type="checkbox" id="c2"> ตารางข้อมูล</label></div></div>
-<div class="c" id="sumbox"><div id="sum" style="background:#fff;padding:6px"><h3>ตารางสรุป วันที่ ${th(day.d)}</h3><div class="tw"><table>
-<thead><tr><th rowspan="2">ชื่อโรงงาน</th>${G.map(g=>`<th>${g[0]}</th><th>${g[0]}</th>`).join('')}</tr><tr>${'<th>ประจำวัน</th><th>สะสม</th>'.repeat(3)}</tr></thead>
-<tbody>${day.rows.map(r=>`<tr class="${cls(r.mill)}"><td>${esc(r.mill)}</td>${G.map(g=>`<td>${v(r[g[1]])}</td><td>${v(r[g[1]+'_cum'])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
-<p><button id="sp" class="p">บันทึกตารางสรุป PNG</button> <button id="sx">Excel</button></p></div>`);
-  const apply=()=>{$('#sumbox').style.display=SHOW.sum?'':'none';data.style.display=SHOW.data?'':'none'};
+  data.insertAdjacentHTML('beforebegin',`<div id="sum" class="tw"><table><thead>
+<tr><th rowspan="2">ชื่อโรงงาน</th>${G.map(g=>`<th colspan="${modes.length}">${g[0]}</th>`).join('')}</tr>
+<tr>${G.map(()=>modes.map(m=>`<th>${m?'สะสม':'ประจำวัน'}</th>`).join('')).join('')}</tr></thead>
+<tbody>${rows.map(r=>`<tr class="${cls(r.mill)}"><td>${esc(r.mill)}</td>${G.map(g=>modes.map(m=>`<td>${v(r[g[1]+m])}</td>`).join('')).join('')}</tr>`).join('')}</tbody></table></div>`);
+  $('#mm').closest('.c').insertAdjacentHTML('beforeend','<div class="pr" style="margin:10px 0 0"><label><input type="checkbox" id="c1"> ตารางสรุป</label><label><input type="checkbox" id="c2"> ตารางข้อมูล</label></div>');
+  const box=$('#sum'),apply=()=>{box.style.display=SHOW.sum?'':'none';data.style.display=SHOW.data?'':'none'};
   [['#c1','sum'],['#c2','data']].forEach(([id,k])=>{$(id).checked=SHOW[k];$(id).onchange=e=>{SHOW[k]=e.target.checked;apply()}});
   apply();
-  $('#sp').onclick=()=>{
-    // จับภาพเต็มความกว้าง แม้บนมือถือจะต้องเลื่อนดู
-    const box=$('#sum').cloneNode(true);box.style.cssText='position:absolute;left:-9999px;top:0;width:760px;background:#fff;padding:10px';
-    box.id='sum';$('#sum').id='sum0';document.body.append(box);
-    share(box,`summary_${day.d}.png`).finally(()=>{box.remove();$('#sum0').id='sum'});
+  // Excel ส่งออกตามตารางที่ติ๊กไว้
+  $('#mx').onclick=()=>{
+    if(!SHOW.sum&&!SHOW.data)return alert('ติ๊กเลือกตารางก่อน');
+    const w=XLSX.utils.book_new(),add=(el,n)=>XLSX.utils.book_append_sheet(w,XLSX.utils.table_to_sheet(el.querySelector('table')),n);
+    if(SHOW.sum)add(box,'ตารางสรุป');if(SHOW.data)add(data,'ตารางข้อมูล');
+    XLSX.writeFile(w,`mill_${day.d}.xlsx`);
   };
-  $('#sx').onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book($('#sum table'),{raw:false}),`summary_${day.d}.xlsx`);
 };
 
 
