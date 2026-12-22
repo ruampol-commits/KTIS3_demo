@@ -37,8 +37,22 @@ main{padding:8px}.c{padding:10px}button{font-size:13px;padding:8px 12px}input,se
 input[type=file]{display:block;width:100%;font-size:13px}input[type=file]::file-selector-button{display:block;width:100%;margin:0 0 8px;padding:10px}
 table{font-size:12px}th,td{padding:6px}th:first-child,td:first-child{position:sticky;left:0;background:#fff}th:first-child{background:#ffedd5}
 .ch{height:420px}.row>small{width:66px;font-size:11px}.logo{width:40px;height:40px;margin:0 3px}.ph.logo{width:36px;height:36px}.track b{font-size:11px}}
+
+/* โทนสะอาด: ส้มเฉพาะตัวอักษร */
+:root{--or:#d95a0b;--bg:#f1f3f8;--bd:#e2e6ef;--tx:#101828}
+header{background:#fff;color:var(--tx);box-shadow:0 2px 10px #0000000d;padding-top:14px;padding-bottom:14px}
+header>b{font-size:20px;padding-right:16px;border-right:3px solid var(--or)}header>b span{color:var(--or)}
+button,select{padding:8px 16px}
+button.on,button.p,#nav button.on{background:#fff7f1;color:var(--or);border-color:var(--or);font-weight:600}
+.c{box-shadow:0 2px 10px #0000000a}
+th{background:#f5f7fb}tr.s td{background:#fafbfd;color:var(--or)}
+.card{border-top-width:3px;border-radius:14px;padding:12px 14px;box-shadow:0 2px 10px #0000000a}.card b{color:var(--or);font-size:26px}
+input[type=file]{border:1px dashed #cbd2e0;background:#fafbfd}
+input[type=file]::file-selector-button{background:#fff;color:var(--or);border:1px solid var(--or)}
+.fill{height:22px;background-image:none;animation:none}.logo{animation:none;filter:none}.track b{color:var(--or)}
+@media(max-width:700px){header>b{font-size:15px;border:0;padding:0}button,select{padding:8px 12px}}
 </style></head><body>
-<header><b>🌾 KTIS 3 อ้อยเข้าหีบโรงงานข้างเคียง</b><span id="nav"></span><span id="who"></span></header>
+<header><b>KTIS 3 <span>อ้อยเข้าหีบโรงงานข้างเคียง</span></b><span id="nav"></span><span id="who"></span></header>
 <main id="m">กำลังโหลด...</main>
 <script>
 const sb=supabase.createClient('https://ouiidxudnbscigzhfkvq.supabase.co','sb_publishable_nhODQDqcW0bcVwVXq_opTA_wnhMigGC');
@@ -51,7 +65,7 @@ const table=(h,rows)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</t
 const tr=(c,cl='')=>`<tr class="${cl}">${c.map(x=>`<td>${x}</td>`).join('')}</tr>`;
 const MM=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const MET={cane:['อ้อยเข้าหีบ (ตัน)','cane'],ccs:['CCS','ccs'],xc:['อ้อย × CCS','cane','ccs'],sugar:['% น้ำตาล','sugar'],xs:['อ้อย × Sugar','cane','sugar'],yl:['Yield / C.C.S','sugar','ccs']};
-const COL=['#ea580c','#b45309','#15803d','#eab308','#be123c','#0f766e','#78350f'];
+const COL=['#2563eb','#16a34a','#f59e0b','#9333ea','#0891b2','#e11d48','#475569'];
 const key=n=>n.replace(/\s/g,''),total=n=>n.startsWith('รวมภาค'),txt=v=>v==null?'–':f(v,Math.abs(v)>999?0:2);
 const val=(r,m,c)=>{const g=k=>r[k+(c?'_cum':'')],a=g(MET[m][1]),b=g(MET[m][2]);if(a==null)return null;if(m=='xc'||m=='xs')return b==null?null:a*b;if(m=='yl')return b?a/b:null;return a};
 const opts=(o,s)=>o.map(([v,t])=>`<option value="${v}" ${v==s?'selected':''}>${t}</option>`).join('');
@@ -99,7 +113,7 @@ async function share(el,name){
     if(innerWidth>700){down();return}
     const box=document.createElement('div');
     box.style.cssText='position:fixed;inset:0;z-index:20;background:#000d;overflow:auto;padding:12px;text-align:center';
-    box.innerHTML=`<p><button id="s1" class="p">📤 แชร์ / บันทึก</button> <button id="s2">ปิด</button></p><img src="${url}" style="max-width:100%">`;
+    box.innerHTML=`<p><button id="s1" class="p">แชร์ / บันทึก</button> <button id="s2">ปิด</button></p><img src="${url}" style="max-width:100%">`;
     document.body.append(box);
     $('#s2').onclick=()=>box.remove();
     $('#s1').onclick=async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}}else down()};
@@ -111,7 +125,7 @@ const nums={id:'nums',afterDatasetsDraw(ch){
   ch.data.datasets.forEach((ds,i)=>{
     if(!ch.isDatasetVisible(i))return;const pts=ch.getDatasetMeta(i).data;
     if(line&&MO.view=='trend'){let j=ds.data.length-1;while(j>=0&&ds.data[j]==null)j--;if(j>=0)ends.push({x:pts[j].x,y:pts[j].y,t:txt(ds.data[j]),c:ds.borderColor});return}
-    pts.forEach((p,j)=>{const v=ds.data[j];if(v==null)return;x.save();x.fillStyle='#2b1a0e';x.translate(p.x,p.y-8);
+    pts.forEach((p,j)=>{const v=ds.data[j];if(v==null)return;x.save();x.fillStyle='#101828';x.translate(p.x,p.y-8);
       if(!line&&p.width<x.measureText(txt(v)).width){x.rotate(-Math.PI/2);x.textAlign='left'}else{x.textAlign='center';if(line&&i)x.translate(0,-12)}
       x.fillText(txt(v),0,0);x.restore()});
   });
@@ -124,20 +138,20 @@ function mill(){
   const pl=(k,list)=>`<span>${list.map(([v,t])=>`<button data-o="${k}" data-v="${v}" class="${MO[k]==v?'on':''}">${t}</button>`).join(' ')}</span>`;
   const cols=MO.all?Object.keys(MET):[MO.m];
   $('#m').innerHTML=`<div class="c"><div class="pr"><label>ข้อมูล <select id="mm">${metrics(MO.m)}</select></label><label>วันที่ <select id="dd">${opts(ML.map(r=>[r.d,th(r.d)]).reverse(),day.d)}</select></label></div>
-<div class="pr">${pl('mode',[['day','ประจำวัน'],['cum','สะสม'],['both','ทั้งคู่']])}${pl('type',[['bar','📊 แท่ง'],['line','📈 เส้น']])}${pl('view',[['mill','เทียบโรงงาน'],['trend','แนวโน้มรายวัน']])}</div>
+<div class="pr">${pl('mode',[['day','ประจำวัน'],['cum','สะสม'],['both','ทั้งคู่']])}${pl('type',[['bar','แท่ง'],['line','เส้น']])}${pl('view',[['mill','เทียบโรงงาน'],['trend','แนวโน้มรายวัน']])}</div>
 <div class="pr">${day.rows.map((r,i)=>`<label><input type="checkbox" data-n="${i}" ${MO.off.has(r.mill)?'':'checked'}> ${esc(r.mill)}</label>`).join('')}</div>
-<div class="pr"><button id="gn" class="${NUM?'on':''}">🔢 ${NUM?'แสดงตัวเลข':'ไม่แสดงตัวเลข'}</button><button id="gp" class="p">🖼 บันทึกกราฟ PNG</button><button id="mp">บันทึกรูปพร้อมตาราง</button><button id="mx">⬇ Excel</button><button id="mt">${MO.all?'แสดงเฉพาะที่เลือก':'แสดงทุกคอลัมน์'}</button></div></div>
+<div class="pr"><button id="gn" class="${NUM?'on':''}">${NUM?'แสดงตัวเลข':'ไม่แสดงตัวเลข'}</button><button id="gp" class="p">บันทึกกราฟ PNG</button><button id="mp">บันทึกรูปพร้อมตาราง</button><button id="mx">Excel</button><button id="mt">${MO.all?'แสดงเฉพาะที่เลือก':'แสดงทุกคอลัมน์'}</button></div></div>
 <div class="c" id="sh"><div id="gx" style="background:#fff;padding:6px"><h3>${MET[MO.m][0]} · ${trend?'แนวโน้มรายวัน ('+ml(tc)+')':'วันที่ '+th(day.d)}</h3>
-<div class="cards">${show.map(r=>`<div class="card" style="border-top-color:${color(r.mill)}">${logo(r.mill)}<small>${esc(r.mill)} · สะสม</small><b style="color:${color(r.mill)}">${txt(val(r,MO.m,1))}</b><small>ประจำวัน ${txt(val(r,MO.m,0))}</small></div>`).join('')}</div>
+<div class="cards">${show.map(r=>`<div class="card" style="border-top-color:${color(r.mill)}">${logo(r.mill)}<small>${esc(r.mill)} · สะสม</small><b>${txt(val(r,MO.m,1))}</b><small>ประจำวัน ${txt(val(r,MO.m,0))}</small></div>`).join('')}</div>
 <div class="ch"><canvas id="mc"></canvas></div></div>
 ${table(['โรงงาน',...cols.flatMap(k=>modes.map(c=>MET[k][0]+' '+ml(c)))],show.map(r=>tr([esc(r.mill),...cols.flatMap(k=>modes.map(c=>{const v=val(r,k,c);return v==null?'ปิดหีบ/ไม่มี':f(v)}))],total(r.mill)?'s':'')).join(''))}</div>`;
   const style=c=>({borderColor:c,backgroundColor:c,borderWidth:MO.type=='line'?3:0,pointRadius:4,tension:.25,borderRadius:6,maxBarThickness:60});
   const data=trend?{labels:ML.map(r=>th(r.d)),datasets:show.map(s=>({label:s.mill,...style(color(s.mill)),data:ML.map(r=>{const x=r.rows.find(y=>y.mill==s.mill);return x?val(x,MO.m,tc):null})}))}
-    :{labels:show.map(r=>r.mill),datasets:modes.map(c=>({label:ml(c),...style(c?'#9a3412':'#fb923c'),data:show.map(r=>val(r,MO.m,c))}))};
+    :{labels:show.map(r=>r.mill),datasets:modes.map(c=>({label:ml(c),...style(c?'#f59e0b':'#2563eb'),data:show.map(r=>val(r,MO.m,c))}))};
   CH=new Chart($('#mc'),{type:MO.type,data,plugins:[nums],options:{responsive:true,maintainAspectRatio:false,
     layout:{padding:{top:M?40:55,right:trend?(M?55:80):10}},
     plugins:{legend:{position:'bottom',labels:{usePointStyle:true,font:{family:'Prompt',size:M?11:14}}}},
-    scales:{x:{grid:{display:false},ticks:{font:{family:'Prompt',size:M?10:13}}},y:{beginAtZero:true,grid:{color:'#ffedd5'}}}}});
+    scales:{x:{grid:{display:false},ticks:{font:{family:'Prompt',size:M?10:13}}},y:{beginAtZero:true,grid:{color:'#e9ecf3'}}}}});
   const set=(k,v)=>{MO[k]=v;render()};
   $$('[data-o]').forEach(b=>b.onclick=()=>set(b.dataset.o,b.dataset.v));
   $$('[data-n]').forEach(x=>x.onchange=()=>{const n=day.rows[x.dataset.n].mill;x.checked?MO.off.delete(n):MO.off.add(n);render()});
@@ -161,7 +175,7 @@ function race(){
     [...names.keys()].sort((a,b)=>(v[b]||0)-(v[a]||0)).forEach((i,rank)=>{
       rows[i].style.top=rank*68+'px';
       rows[i].querySelector('.fill').style.width=`calc((100% - ${room}px) * ${Math.max(v[i]||0,0)/max})`;
-      rows[i].querySelector('b').textContent=(rank==0&&v[i]?'👑 ':'')+txt(v[i]);
+      rows[i].querySelector('b').textContent=txt(v[i]);
     });
   };
   setTimeout(show,60);
@@ -205,7 +219,7 @@ function logos(){
   const names=ML[ML.length-1].rows.map(r=>r.mill).filter(n=>!total(n));
   $('#m').innerHTML=`<div class="c"><h3>ใส่รูปโลโก้โรงงาน (ตัดพื้นหลังอัตโนมัติ)</h3><p>ตัดได้ดีกับพื้นหลังสีเรียบ เลื่อนแถบเพื่อปรับความแรง แล้วกดบันทึก</p>${LGERR?`<p style="color:#be123c">โหลดตารางโลโก้ไม่ได้: ${esc(LGERR)} (รัน SQL ตาราง bp_logo ก่อน)</p>`:''}
 <div class="lg">${names.map((n,i)=>`<div data-i="${i}"><b>${esc(n)}</b><div class="pv">${logo(n)}</div><input type="file" accept="image/*">
-<p><label><input type="checkbox" checked> ตัดพื้นหลัง</label><br><input type="range" min="5" max="150" value="40"></p><button class="p" data-a="save" disabled>💾 บันทึก</button> <button data-a="del" ${LG[key(n)]?'':'disabled'}>ลบ</button></div>`).join('')}</div></div>`;
+<p><label><input type="checkbox" checked> ตัดพื้นหลัง</label><br><input type="range" min="5" max="150" value="40"></p><button class="p" data-a="save" disabled>บันทึก</button> <button data-a="del" ${LG[key(n)]?'':'disabled'}>ลบ</button></div>`).join('')}</div></div>`;
   $$('[data-i]').forEach(box=>{
     const q=s=>box.querySelector(s),name=key(names[box.dataset.i]);let img,out;
     const preview=()=>{if(!img)return;out=cutLogo(img,+q('[type=range]').value,q('[type=checkbox]').checked);
@@ -223,7 +237,7 @@ let Q=[],MSG='';
 function dump(){
   const has=d=>ML.some(r=>r.d==d);
   $('#m').innerHTML=`<div class="c"><h3>ดั๊มข้อมูลไฟล์ประจำวัน</h3><p>เลือกได้หลายไฟล์ (.xls, .xlsx)</p><input type="file" id="df" accept=".xls,.xlsx" multiple><p style="white-space:pre-wrap">${esc(MSG)}</p>
-${Q.length?table(['ข้อมูลวันที่','ไฟล์','แถว','รวมภาค: อ้อยประจำวัน','สถานะ'],Q.map(x=>tr([th(x.d),esc(x.file),x.rows.length,txt(x.rows.find(r=>total(r.mill))?.cane),has(x.d)?'⚠️ แทนที่ของเดิม':'ใหม่'])).join(''))+'<p><button class="p" id="ds">💾 บันทึกลงฐานข้อมูล</button> <button id="dc">ยกเลิก</button></p>':''}</div>
+${Q.length?table(['ข้อมูลวันที่','ไฟล์','แถว','รวมภาค: อ้อยประจำวัน','สถานะ'],Q.map(x=>tr([th(x.d),esc(x.file),x.rows.length,txt(x.rows.find(r=>total(r.mill))?.cane),has(x.d)?'⚠️ แทนที่ของเดิม':'ใหม่'])).join(''))+'<p><button class="p" id="ds">บันทึกลงฐานข้อมูล</button> <button id="dc">ยกเลิก</button></p>':''}</div>
 <div class="c"><h3>บันทึกแล้ว ${ML.length} วัน</h3>${table(['ข้อมูลวันที่','แถว'],[...ML].reverse().map(r=>tr([th(r.d),r.rows.length])).join(''))}</div>`;
   $('#df').onchange=async e=>{
     const m=new Map,err=[];
@@ -247,7 +261,7 @@ ${Q.length?table(['ข้อมูลวันที่','ไฟล์','แถ�
 function render(){
   clearInterval(TIMER);if(CH){CH.destroy();CH=null}
   const edit=['editor','admin'].includes(ROLE);
-  const menu=[['mill','📊 โรงงานข้างเคียง'],['race','🏁 กราฟเคลื่อนไหว'],...(edit?[['logos','🖼 โลโก้โรงงาน'],['dump','📥 ดั๊มข้อมูล']]:[])];
+  const menu=[['mill','โรงงานข้างเคียง'],['race','กราฟเคลื่อนไหว'],...(edit?[['logos','โลโก้โรงงาน'],['dump','ดั๊มข้อมูล']]:[])];
   $('#nav').innerHTML=menu.map(([v,t])=>`<button data-v2="${v}" class="${V==v?'on':''}">${t}</button>`).join(' ');
   $$('[data-v2]').forEach(b=>b.onclick=()=>{V=b.dataset.v2;MSG='';render()});
   if(!ML.length&&V!='dump'){$('#m').innerHTML='<div class="c">ยังไม่มีข้อมูล</div>';return}
