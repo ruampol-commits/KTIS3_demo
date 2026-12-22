@@ -233,12 +233,44 @@ function logos(){
 }
 
 /* ---------- ดั๊มข้อมูลประจำวัน ---------- */
-let Q=[],MSG='';
+let Q=[],MSG='',ED=null;
+const FIELDS=[['cane','อ้อย'],['cane_cum','อ้อยสะสม'],['ccs','CCS'],['ccs_cum','CCS สะสม'],['sugar','น้ำตาล'],['sugar_cum','น้ำตาลสะสม']];
+function editor(){
+  if(!ED)return'';
+  return`<div class="c" id="ed"><h3>แก้ไขข้อมูลวันที่ ${th(ED.d)}</h3>${table(['โรงงาน',...FIELDS.map(x=>x[1])],ED.rows.map((r,i)=>tr([esc(r.mill),...FIELDS.map(([k])=>`<input type="number" step="any" inputmode="decimal" style="width:110px;border-radius:8px;padding:6px 8px" data-r="${i}" data-k="${k}" value="${r[k]??''}">`)],total(r.mill)?'s':'')).join(''))}
+<p>หมายเหตุ<br><textarea id="en" rows="4" style="width:100%;font:inherit;border:1px solid var(--bd);border-radius:12px;padding:8px">${esc(ED.notes)}</textarea></p>
+<button class="p" id="es">บันทึกการแก้ไข</button> <button id="ec">ยกเลิก</button></div>`;
+}
+function bindEditor(){
+  $$('[data-ed]').forEach(b=>b.onclick=()=>{ED=structuredClone(ML.find(r=>r.d==b.dataset.ed));MSG='';render();$('#ed').scrollIntoView({behavior:'smooth'})});
+  $$('[data-del]').forEach(b=>b.onclick=async()=>{
+    const d=b.dataset.del;
+    if(!confirm(`ลบข้อมูลวันที่ ${th(d)} ? ลบแล้วกู้คืนไม่ได้`))return;
+    try{
+      if(!ck(await sb.from('bp_mill').delete().eq('d',d).select('d')).length)throw new Error('ลบไม่สำเร็จ ตรวจสอบสิทธิ์ผู้ใช้');
+      if(ED?.d==d)ED=null;
+      MSG=`ลบข้อมูลวันที่ ${th(d)} แล้ว`;MO.d='';RC.i=-1;await load();render();
+    }catch(z){alert(z.message)}
+  });
+  if(!ED)return;
+  $$('[data-r]').forEach(x=>x.oninput=()=>{ED.rows[x.dataset.r][x.dataset.k]=x.value===''?null:+x.value});
+  $('#en').oninput=e=>{ED.notes=e.target.value};
+  $('#ec').onclick=()=>{ED=null;render()};
+  $('#es').onclick=async e=>{
+    e.target.disabled=true;
+    try{
+      const{d,rows,notes}=ED;
+      if(!ck(await sb.from('bp_mill').update({rows,notes,updated_at:new Date().toISOString()}).eq('d',d).select('d')).length)throw new Error('บันทึกไม่สำเร็จ ข้อมูลอาจถูกลบแล้ว หรือไม่มีสิทธิ์');
+      MSG=`แก้ไขข้อมูลวันที่ ${th(d)} แล้ว`;ED=null;await load();render();
+    }catch(z){e.target.disabled=false;alert(z.message)}
+  };
+}
 function dump(){
   const has=d=>ML.some(r=>r.d==d);
   $('#m').innerHTML=`<div class="c"><h3>ดั๊มข้อมูลไฟล์ประจำวัน</h3><p>เลือกได้หลายไฟล์ (.xls, .xlsx)</p><input type="file" id="df" accept=".xls,.xlsx" multiple><p style="white-space:pre-wrap">${esc(MSG)}</p>
 ${Q.length?table(['ข้อมูลวันที่','ไฟล์','แถว','รวมภาค: อ้อยประจำวัน','สถานะ'],Q.map(x=>tr([th(x.d),esc(x.file),x.rows.length,txt(x.rows.find(r=>total(r.mill))?.cane),has(x.d)?'⚠️ แทนที่ของเดิม':'ใหม่'])).join(''))+'<p><button class="p" id="ds">บันทึกลงฐานข้อมูล</button> <button id="dc">ยกเลิก</button></p>':''}</div>
-<div class="c"><h3>บันทึกแล้ว ${ML.length} วัน</h3>${table(['ข้อมูลวันที่','แถว'],[...ML].reverse().map(r=>tr([th(r.d),r.rows.length])).join(''))}</div>`;
+${editor()}<div class="c"><h3>บันทึกแล้ว ${ML.length} วัน</h3>${table(['ข้อมูลวันที่','แถว','จัดการ'],[...ML].reverse().map(r=>tr([th(r.d),r.rows.length,`<button data-ed="${r.d}">แก้ไข</button> <button data-del="${r.d}">ลบ</button>`])).join(''))}</div>`;
+  bindEditor();
   $('#df').onchange=async e=>{
     const m=new Map,err=[];
     for(const file of e.target.files){try{const x=parseMill(XLSX.read(await file.arrayBuffer()));if(m.has(x.d))err.push(`วันที่ ${th(x.d)} ซ้ำ ใช้ไฟล์ ${file.name}`);m.set(x.d,{...x,file:file.name})}catch(z){err.push(`${file.name}: ${z.message}`)}}
@@ -263,7 +295,7 @@ function render(){
   const edit=['editor','admin'].includes(ROLE);
   const menu=[['mill','โรงงานข้างเคียง'],['race','กราฟเคลื่อนไหว'],...(edit?[['logos','โลโก้โรงงาน'],['dump','ดั๊มข้อมูล']]:[])];
   $('#nav').innerHTML=menu.map(([v,t])=>`<button data-v2="${v}" class="${V==v?'on':''}">${t}</button>`).join(' ');
-  $$('[data-v2]').forEach(b=>b.onclick=()=>{V=b.dataset.v2;MSG='';render()});
+  $$('[data-v2]').forEach(b=>b.onclick=()=>{V=b.dataset.v2;MSG='';ED=null;render()});
   if(!ML.length&&V!='dump'){$('#m').innerHTML='<div class="c">ยังไม่มีข้อมูล</div>';return}
   ({mill,race,logos,dump})[V]();
 }
