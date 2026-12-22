@@ -6,6 +6,16 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
+
+#sum table{border-collapse:collapse;border:2px solid #101828}
+#sum th,#sum td{border:1px solid #101828;padding:7px 10px;text-align:right;white-space:nowrap;background:#dce6f2;color:#e00000;font-weight:600}
+#sum th{background:#fff;color:#101828;text-align:center}
+#sum th[rowspan],#sum td:first-child{text-align:left;position:sticky;left:0}
+#sum tr.k td{background:#fde9d9;color:#101828}
+#sum tr.n td{color:#1f3864}
+#sum tr.t td{background:#ffff00;color:#101828;font-weight:700}
+#sum tr.t td:first-child{text-decoration:underline}
+
 :root{--or:#ea580c;--bg:#fff7ed;--bd:#fde0c2;--tx:#2b1a0e}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 Prompt,sans-serif}
 header{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 20px;background:linear-gradient(90deg,#9a3412,#ea580c,#f59e0b);color:#fff;box-shadow:0 3px 12px #9a341233}
@@ -313,4 +323,30 @@ async function start(){
   }catch(e){$('#m').innerHTML=`<div class="c">${esc(e.message)}</div>`}
 }
 start();
+
+const SHOW={sum:true,data:true},mill0=mill;
+mill=function(){
+  mill0();
+  const day=ML.find(r=>r.d==MO.d)||ML[ML.length-1],sh=$('#sh'),data=sh.querySelector('.tw');
+  const G=[['อ้อย','cane'],['CCS','ccs'],['น้ำตาล','sugar']],v=x=>x==null?'ปิดหีบ':f(x);
+  const cls=n=>total(n)?'t':key(n)=='รวมผล'?'k':n.startsWith('มิตร')?'n':'';
+  sh.insertAdjacentHTML('beforebegin',`<div class="c"><div class="pr" style="margin:0"><label><input type="checkbox" id="c1"> ตารางสรุป</label><label><input type="checkbox" id="c2"> ตารางข้อมูล</label></div></div>
+<div class="c" id="sumbox"><div id="sum" style="background:#fff;padding:6px"><h3>ตารางสรุป วันที่ ${th(day.d)}</h3><div class="tw"><table>
+<thead><tr><th rowspan="2">ชื่อโรงงาน</th>${G.map(g=>`<th>${g[0]}</th><th>${g[0]}</th>`).join('')}</tr><tr>${'<th>ประจำวัน</th><th>สะสม</th>'.repeat(3)}</tr></thead>
+<tbody>${day.rows.map(r=>`<tr class="${cls(r.mill)}"><td>${esc(r.mill)}</td>${G.map(g=>`<td>${v(r[g[1]])}</td><td>${v(r[g[1]+'_cum'])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+<p><button id="sp" class="p">บันทึกตารางสรุป PNG</button> <button id="sx">Excel</button></p></div>`);
+  const apply=()=>{$('#sumbox').style.display=SHOW.sum?'':'none';data.style.display=SHOW.data?'':'none'};
+  [['#c1','sum'],['#c2','data']].forEach(([id,k])=>{$(id).checked=SHOW[k];$(id).onchange=e=>{SHOW[k]=e.target.checked;apply()}});
+  apply();
+  $('#sp').onclick=()=>{
+    // จับภาพเต็มความกว้าง แม้บนมือถือจะต้องเลื่อนดู
+    const box=$('#sum').cloneNode(true);box.style.cssText='position:absolute;left:-9999px;top:0;width:760px;background:#fff;padding:10px';
+    box.id='sum';$('#sum').id='sum0';document.body.append(box);
+    share(box,`summary_${day.d}.png`).finally(()=>{box.remove();$('#sum0').id='sum'});
+  };
+  $('#sx').onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book($('#sum table'),{raw:false}),`summary_${day.d}.xlsx`);
+};
+
+
+
 </script></body></html>
