@@ -345,28 +345,24 @@ async function start(){
 start();
 
 const SHOW={sum:true,data:true},mill0=mill;
-// กราฟเส้น: ให้ "รวมผล" เด่น (เส้นประหนา เรืองแสง จุดใหญ่)
-const isMain=n=>key(String(n))=='รวมผล';
-Chart.register({id:'glowMain',
+// ชุด R : เลือกเส้นเด่นในกราฟเส้นได้ (ค่าเริ่มต้น รวมผล)
+const HL=new Set(['รวมผล']),isHL=n=>HL.has(key(String(n)));
+Chart.register({id:'glowPick',
   beforeUpdate(ch){
     if(ch.config.type!='line')return;
+    const L=ch.data.labels;
     ch.data.datasets.forEach(d=>{
-      if(isMain(d.label))Object.assign(d,{borderWidth:6,borderDash:[12,6],pointStyle:'rectRot',pointRadius:9,pointHoverRadius:12,order:-1});
-      else if(ch.data.labels.some(isMain)){ // มุมมองเทียบโรงงาน: เน้นจุดของรวมผล
-        d.pointRadius=ch.data.labels.map(l=>isMain(l)?11:4);
-        d.pointStyle=ch.data.labels.map(l=>isMain(l)?'rectRot':'circle');
+      if(isHL(d.label))Object.assign(d,{borderWidth:5,borderDash:[10,5],pointRadius:6,pointHoverRadius:8,order:-1});
+      else if(L.some(isHL)){ // มุมมองเทียบโรงงาน: เน้นจุดของโรงงานที่ติ๊ก
+        d.pointRadius=L.map(l=>isHL(l)?7:4);
+        d.pointStyle=L.map(l=>isHL(l)?'rectRot':'circle');
       }
     });
   },
   beforeDatasetDraw(ch,{index,meta}){
-    if(ch.config.type!='line')return;
-    const d=ch.data.datasets[index],x=ch.ctx;
-    if(isMain(d.label)){x.save();x.shadowColor=d.borderColor;x.shadowBlur=22;meta.glow=true}
-    ch.data.labels.forEach((l,j)=>{ // วงแสงรอบจุดรวมผล
-      const p=meta.data[j];if(!isMain(l)||d.data[j]==null||!p)return;
-      x.save();x.shadowColor=d.borderColor;x.shadowBlur=25;x.fillStyle=d.borderColor+'40';
-      x.beginPath();x.arc(p.x,p.y,18,0,Math.PI*2);x.fill();x.restore();
-    });
+    const d=ch.data.datasets[index];
+    if(ch.config.type!='line'||!isHL(d.label))return;
+    ch.ctx.save();ch.ctx.shadowColor=d.borderColor;ch.ctx.shadowBlur=10;meta.glow=true;
   },
   afterDatasetDraw(ch,{meta}){if(meta.glow){ch.ctx.restore();meta.glow=false}}
 });
@@ -385,6 +381,11 @@ mill=function(){
   const box=$('#sum'),apply=()=>{box.style.display=SHOW.sum?'':'none';data.style.display=SHOW.data?'':'none'};
   [['#c1','sum'],['#c2','data']].forEach(([id,k])=>{$(id).checked=SHOW[k];$(id).onchange=e=>{SHOW[k]=e.target.checked;apply()}});
   apply();
+  // ช่องติ๊กเลือกเส้นเด่น (แสดงเฉพาะกราฟเส้น)
+  if(MO.type=='line'){
+    $('#c1').closest('.c').insertAdjacentHTML('beforeend',`<div class="pr" style="margin:10px 0 0"><b>เส้นเด่น:</b>${rows.map(r=>`<label><input type="checkbox" data-hl="${esc(key(r.mill))}" ${isHL(r.mill)?'checked':''}> <span style="color:${color(r.mill)};font-weight:600">${esc(r.mill)}</span></label>`).join('')}</div>`);
+    $$('[data-hl]').forEach(x=>x.onchange=()=>{x.checked?HL.add(x.dataset.hl):HL.delete(x.dataset.hl);render()});
+  }
   // แต่งตารางข้อมูลเดิม: สีหัวตาราง (ประจำวันน้ำเงิน / สะสมส้ม) และแถวสำคัญ
   data.id='dat';
   const heads=[...data.querySelectorAll('th')],isCum=heads.map(h=>h.textContent.trim().endsWith('สะสม'));
@@ -401,7 +402,6 @@ mill=function(){
     XLSX.writeFile(w,`mill_${day.d}.xlsx`);
   };
 };
-
 /* เส้น */
 
 </script></body></html>
