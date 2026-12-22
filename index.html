@@ -405,7 +405,9 @@ function overlay(rows){
   CH.update();
   const h=$('#gx h3');if(h)h.textContent=`${MET[MO.m][0]} · ${trend?'แนวโน้มรายวัน':h.textContent.split(' · ')[1]} · เน้น${name(FOCUS)}`;
 }
+let totalOff=false; // กราฟไม่ติ๊กรวมภาคเหนือตั้งแต่เปิดหน้า (ติ๊กเพิ่มเองได้)
 mill=function(){
+  if(!totalOff){ML.forEach(d=>d.rows.forEach(r=>{if(total(r.mill))MO.off.add(r.mill)}));totalOff=true}
   mill0();
   const day=ML.find(r=>r.d==MO.d)||ML[ML.length-1],sh=$('#sh'),data=sh.querySelector('.tw');
   // ใช้ตัวเลือกชุดเดียวกับตารางเดิม: วันที่, โรงงานที่ติ๊ก, ประจำวัน/สะสม
@@ -415,7 +417,7 @@ mill=function(){
   data.insertAdjacentHTML('beforebegin',`<div id="sum" class="tw"><table><thead>
 <tr><th rowspan="2">ชื่อโรงงาน</th>${G.map((g,i)=>`<th class="g${i}" colspan="${modes.length}">${g[0]}</th>`).join('')}</tr>
 <tr>${G.map((g,i)=>modes.map(m=>`<th class="h${i}">${m?'สะสม':'ประจำวัน'}</th>`).join('')).join('')}</tr></thead>
-<tbody>${rows.map(r=>`<tr class="${cls(r.mill)}"><td>${esc(r.mill)}</td>${G.map(g=>modes.map(m=>`<td class="${m?'cm':''}">${v(r[g[1]+m])}</td>`).join('')).join('')}</tr>`).join('')}</tbody></table></div>`);
+<tbody>${day.rows.map(r=>`<tr class="${cls(r.mill)}"><td>${esc(r.mill)}</td>${G.map(g=>modes.map(m=>`<td class="${m?'cm':''}">${v(r[g[1]+m])}</td>`).join('')).join('')}</tr>`).join('')}</tbody></table></div>`);
   $('#mm').closest('.c').insertAdjacentHTML('beforeend','<div class="pr" style="margin:10px 0 0"><label><input type="checkbox" id="c1"> ตารางสรุป</label><label><input type="checkbox" id="c2"> ตารางข้อมูล</label></div>');
   const box=$('#sum'),apply=()=>{box.style.display=SHOW.sum?'':'none';data.style.display=SHOW.data?'':'none'};
   [['#c1','sum'],['#c2','data']].forEach(([id,k])=>{$(id).checked=SHOW[k];$(id).onchange=e=>{SHOW[k]=e.target.checked;apply()}});
@@ -431,12 +433,14 @@ mill=function(){
     $$('[name=fc]').forEach(x=>x.onchange=()=>{FOCUS=+x.value;render()});
     overlay(rows);
   }
+  const cols=MO.all?Object.keys(MET):[MO.m],cm=MO.mode=='both'?[0,1]:[MO.mode=='cum'?1:0];
+  data.querySelector('tbody').innerHTML=day.rows.map(r=>tr([esc(r.mill),...cols.flatMap(k=>cm.map(c=>{const x=val(r,k,c);return x==null?'ปิดหีบ/ไม่มี':f(x)}))])).join('');
   // แต่งตารางข้อมูลเดิม: สีหัวตาราง (ประจำวันน้ำเงิน / สะสมส้ม) และแถวสำคัญ
   data.id='dat';
   const heads=[...data.querySelectorAll('th')],isCum=heads.map(h=>h.textContent.trim().endsWith('สะสม'));
   heads.forEach((h,i)=>h.className=i?(isCum[i]?'g2':'g1'):'f');
   data.querySelectorAll('tbody tr').forEach((tr,j)=>{
-    const name=rows[j].mill;tr.className=cls(name);
+    const name=day.rows[j].mill;tr.className=cls(name);
     [...tr.cells].forEach((c,i)=>{if(i&&isCum[i])c.className='cm'});
   });
   // Excel ส่งออกตามตารางที่ติ๊กไว้
