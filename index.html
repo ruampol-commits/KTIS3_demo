@@ -96,4 +96,67 @@ $('#lg').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('#e
 ROLE=ck(await sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle())?.role||'none';$('#who').textContent=session.user.email+' · '+ROLE;
 if(ROLE=='none'){$('#m').textContent='บัญชีนี้ยังไม่มีสิทธิ์';return}render()}catch(e){$('#m').innerHTML=`<div class="c">${esc(e.message)}<br>ถ้าไม่พบตาราง ให้รัน mill_setup.sql ก่อน</div>`}}
 start();
+
+
+(()=>{
+const millRender=render;
+let Q=[],ERR=[],MSG='';
+
+function nav(){
+  if(!['editor','admin'].includes(ROLE))return;
+  let n=$('#nav');
+  if(!n){n=document.createElement('span');n.id='nav';$('header>b').after(n)}
+  n.innerHTML=[['mill','📊 โรงงานข้างเคียง'],['dump','📥 ดั๊มข้อมูลประจำวัน']]
+    .map(([v,t])=>`<button data-v2="${v}" class="${V==v?'on':''}">${t}</button>`).join(' ');
+  n.querySelectorAll('button').forEach(b=>b.onclick=()=>{V=b.dataset.v2;MSG='';render()});
+}
+
+async function dump(){
+  if(!ML){
+    $('#m').innerHTML='<div class="c">กำลังโหลด...</div>';
+    try{ML=await all('bp_mill',['d'])}catch(e){$('#m').innerHTML=`<div class="c">${esc(e.message)}</div>`;return}
+    if(V!='dump')return;
+  }
+  const has=d=>ML.some(r=>r.d==d);
+  const preview=Q.map(x=>{
+    const t=x.rows.find(r=>r.mill=='รวมผล')||{};
+    return tr([th(x.d),esc(x.file),x.rows.length,f(t.cane),f(t.cane_cum),has(x.d)?'⚠️ แทนที่ของเดิม':'ใหม่'])
+  }).join('');
+  const saved=[...ML].reverse().map(r=>tr([th(r.d),r.rows.length,r.updated_at?new Date(r.updated_at).toLocaleString('th-TH'):'–'])).join('');
+  $('#m').innerHTML=`<div class="c"><h3>ดั๊มข้อมูลไฟล์ประจำวัน</h3>
+<p>เลือกได้หลายไฟล์พร้อมกัน (.xls, .xlsx)</p><input type="file" id="df" accept=".xls,.xlsx" multiple>
+<p style="white-space:pre-wrap">${esc(MSG)}</p>
+${ERR.length?`<p style="color:#dc2626;white-space:pre-wrap">${esc(ERR.join('\n'))}</p>`:''}
+${Q.length?table(['ข้อมูลวันที่','ไฟล์','แถว','รวมผล: อ้อยประจำวัน (ตัน)','รวมผล: อ้อยสะสม (ตัน)','สถานะ'],preview)+'<p><button class="p" id="ds">💾 บันทึกลงฐานข้อมูล</button> <button id="dc">ยกเลิก</button></p>':''}
+</div><div class="c"><h3>ข้อมูลที่บันทึกแล้ว (${ML.length} วัน)</h3>${table(['ข้อมูลวันที่','แถว','บันทึกล่าสุด'],saved)}</div>`;
+
+  $('#df').onchange=async e=>{
+    const m=new Map;ERR=[];MSG='';
+    for(const file of e.target.files){
+      try{
+        const x=parseMill(XLSX.read(await file.arrayBuffer()));
+        if(m.has(x.d))ERR.push(`${m.get(x.d).file}: วันที่ซ้ำกับ ${file.name} จะใช้ไฟล์หลัง`);
+        m.set(x.d,{...x,file:file.name});
+      }catch(z){ERR.push(`${file.name}: ${z.message}`)}
+    }
+    Q=[...m.values()].sort((a,b)=>a.d.localeCompare(b.d));
+    render();
+  };
+  if(!Q.length)return;
+  $('#dc').onclick=()=>{Q=[];ERR=[];render()};
+  $('#ds').onclick=async e=>{
+    const old=Q.filter(x=>has(x.d)).map(x=>th(x.d));
+    if(old.length&&!confirm(`แทนที่ข้อมูลเดิมของวันที่ ${old.join(', ')} ?`))return;
+    e.target.disabled=true;
+    try{
+      const updated_at=new Date().toISOString();
+      ck(await sb.from('bp_mill').upsert(Q.map(({file,...x})=>({...x,updated_at})),{onConflict:'d'}));
+      MSG=`✅ บันทึกแล้ว ${Q.length} วัน`;MO.d=Q[Q.length-1].d;Q=[];ERR=[];ML=null;render();
+    }catch(z){e.target.disabled=false;alert(z.message)}
+  };
+}
+
+render=()=>{nav();if(V=='dump'){CH.forEach(c=>c.destroy());CH=[];dump()}else millRender()};
+})();
+
 </script></body></html>
