@@ -3,7 +3,9 @@
 .truck-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.truck-top button{min-height:43px}.truck-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:14px 0}.truck-grid label{display:flex;flex-direction:column;gap:4px;font-weight:600}.truck-grid input,.truck-grid select{width:100%;min-height:40px}.truck-scanner{max-width:520px;margin:12px auto}.truck-scanner video{width:100%;max-height:380px;object-fit:cover}.truck-note{font-size:13px;color:#8d4356}.truck-scroll{overflow-x:auto}.truck-scroll td,.truck-scroll th{text-align:left}.truck-scroll a{overflow-wrap:anywhere}.truck-good{color:#157347}.truck-warn{color:#bb5b00}.truck-frame{width:100%;height:390px;border:1px solid #ddd;border-radius:12px}.dark .truck-note{color:#ffc2da}
 
 .copy-blue{background:#087dd5!important;border-color:#087dd5!important;color:#fff!important;font-weight:700;box-shadow:0 5px 15px #087dd544}.copy-blue:hover{background:#0566b2!important}header{border-bottom:4px solid #ff611d;background:#f8f8fc}header strong{color:#142139}body{background:linear-gradient(135deg,#f1e5ef,#f6f7fd 45%,#f4e4ee)}.box{border:1px solid #f2d9e3;box-shadow:0 12px 35px #28354b10}.hero{border-left:5px solid #ff611d;padding-left:18px;margin-bottom:18px}.hero h1{color:#111b31}.truck-scanner{border:2px dashed #fa6527;border-radius:20px;overflow:hidden}.confirm-dialog{border:0;border-top:6px solid #ff611d;border-radius:22px;max-width:min(94vw,650px);width:100%;padding:24px;box-shadow:0 20px 60px #0004}.confirm-dialog::backdrop{background:#10172999}.confirm-dialog dl{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin:10px 0}.confirm-dialog dt{color:#687388}.confirm-dialog dd{margin:0;font-weight:700;overflow-wrap:anywhere}.confirm-dialog .truck-top{margin-top:18px}.dark .confirm-dialog{background:#1c2740;color:#fff}
-</style></head><body><header><div><strong>KTIS3 Weighbridge</strong><small>ระบบบันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</small></div><button onclick="document.body.classList.toggle('dark')">◐ เปลี่ยนธีม</button></header><main><div class="hero"><h1>ชั่งเข้า · อ่านข้อมูลใบชั่ง</h1><p>สแกน • ตรวจสอบ • บันทึก • ส่งออก Excel</p></div><div id="view"></div></main><dialog id="truck-confirm" class="confirm-dialog"><h2>ยืนยันข้อมูลใบชั่ง</h2><p>ตรวจสอบข้อมูลก่อนบันทึก</p><div id="confirm-list"></div><div class="truck-top"><button class="p" onclick="truckSave();document.getElementById('truck-confirm').close()">ยืนยันและบันทึก</button><button onclick="document.getElementById('truck-confirm').close()">กลับไปแก้ไข</button></div></dialog><script>
+
+.verify-icon{width:58px;height:58px;border-radius:50%;background:#e2f7eb;color:#12804b;display:grid;place-items:center;font-size:35px;font-weight:800;margin:0 auto 12px}.plate-focus{background:#fff3e8;border:2px solid #fa6527;border-radius:14px;padding:13px;text-align:center;margin:15px 0;font-weight:600}.plate-focus strong{display:block;font-size:clamp(23px,4vw,32px);color:#0e1a32}.confirm-dialog .p{background:#fb661e;border-color:#fb661e;color:#111}.confirm-dialog .truck-top{justify-content:center}
+</style></head><body><header><div><strong>KTIS3 Weighbridge</strong><small>ระบบบันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</small></div><button onclick="document.body.classList.toggle('dark')">◐ เปลี่ยนธีม</button></header><main><div class="hero"><h1>ชั่งเข้า · อ่านข้อมูลใบชั่ง</h1><p>สแกน • ตรวจสอบ • บันทึก • ส่งออก Excel</p></div><div id="view"></div></main><dialog id="truck-confirm" class="confirm-dialog"><div class="verify-icon">✓</div><h2 style="text-align:center">ตรวจสอบทะเบียนก่อนส่งข้อมูล</h2><p style="text-align:center">โปรดตรวจสอบทะเบียนรถและน้ำหนักให้ถูกต้อง</p><div id="confirm-list"></div><div class="truck-top"><button class="p" onclick="truckSave();document.getElementById('truck-confirm').close()">✅ ยืนยันส่งข้อมูล</button><button onclick="document.getElementById('truck-confirm').close()">✏️ แก้ไขข้อมูล</button></div></dialog><script>
 const $=id=>document.getElementById(id);const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');const USER=null,sb=null;
 // Truck intake module: separate from daily cane actuals.
 const TRUCK_KEY='ktis3_yodyao_trucks_v1';
@@ -22,23 +24,38 @@ async function truckStart(){if(truckScan)return;const box=$('truck-scanner');if(
 async function truckStop(){if(!truckScan)return;const x=truckScan;truckScan=null;try{if(x.isScanning)await x.stop();x.clear()}catch(e){}}
 function truckTogglePage(){const u=$('truck-url').value.trim();if(!truckValidUrl(u))return truckNotify('กรุณาใส่ลิงก์ KTIS3 ที่ถูกต้อง',true);const box=$('truck-page');box.hidden=!box.hidden;if(!box.hidden)$('truck-iframe').src=u;$('truck-open').href=u}
 function truckPick(t,patterns){for(const p of patterns){const m=t.match(p);if(m)return m[1].trim()}return ''}
-function truckParse(text){const t=String(text).replace(/\u00a0/g,' ').replace(/\r/g,'\n');const v={};
- v.queue_status=truckPick(t,[/(?:สถานะคิว|สถานะการชั่ง)\s*[:：]?\s*([^\n]+)/i,/(ชั่งเข้า\s*ใบที่\s*\d+)/i,/(ชั่งออก\s*ใบที่\s*\d+)/i]);
- v.queue_no=truckPick(t,[/เลขคิว\s*[:：]?\s*([\d/\-]+)/i]);v.weigh_no=truckPick(t,[/เลขชั่ง\s*[:：]?\s*(\d+)/i]);
- v.plate=truckPick(t,[/(?:ทะเบียน(?:รถ)?)\s*[:：]?\s*([^\n]+)/i]);v.truck_no=truckPick(t,[/รถเบอร์\s*[:：]?\s*([^\n]+)/i]);
- v.quota=truckPick(t,[/(?:โควต้า|โควตา)\s*[:：]?\s*([^\n]+)/i]);v.name=truckPick(t,[/(?:ชื่อโควต้า|ชื่อโควตา)\s*[:：]?\s*([^\n]+)/i]);
- v.cane_type=truckPick(t,[/ประเภทอ้อย\s*[:：]?\s*([^\n]+)/i]);
- v.in_at=truckPick(t,[/ชั่งเข้า\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/i]);
- v.out_at=truckPick(t,[/ชั่งออก\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?)/i]);
- v.gross=truckPick(t,[/น้ำหนักเข้า\s*[:：]?\s*([\d,.]+)/i]);v.tare=truckPick(t,[/น้ำหนักออก\s*[:：]?\s*([\d,.]+)/i]);v.net=truckPick(t,[/น้ำหนักสุทธิ\s*[:：]?\s*([\d,.]+)/i]);
- for(const k of ['gross','tare','net'])v[k]=v[k].replace(/,/g,'');return v}
+function truckParse(text){
+ const t=String(text).replace(/\u00a0/g,' ').replace(/\r/g,'\n').replace(/[ \t]+/g,' ');
+ const get=(...p)=>truckPick(t,p);
+ const v={};
+ v.queue_status=get(/สถานะ(?:คิว|การชั่ง)\s*[:：]?\s*([^\n]+)/i,/(ชั่งเข้า\s*ใบที่\s*\d+)/i,/(ชั่งออก\s*ใบที่\s*\d+)/i);
+ v.queue_no=get(/เลขคิว\s*[:：]?\s*([\d/\-]+)/i,/ลำดับคิว\s*[:：]?\s*([\d/\-]+)/i);
+ v.weigh_no=get(/เลขชั่ง\s*[:：]?\s*(\d+)/i);
+ v.plate=get(/ทะเบียน(?:รถ)?\s*[:：]?\s*([^\n]+)/i);
+ v.truck_no=get(/รถเบอร์\s*[:：]?\s*([^\n]+)/i);
+ v.quota=get(/(?:โควต้า|โควตา)\s*[:：]?\s*([^\n]+)/i);
+ v.name=get(/(?:ชื่อโควต้า|ชื่อโควตา)\s*[:：]?\s*([^\n]+)/i);
+ v.cane_type=get(/ประเภทอ้อย\s*[:：]?\s*([^\n]+)/i);
+ v.in_at=get(/ชั่งเข้า\s*(\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?)/i);
+ v.out_at=get(/ชั่งออก\s*(\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?)/i);
+ // Accept both "น้ำหนักเข้า 29.030 ตัน" and label/value separated by a newline.
+ const weight=(kind)=>{
+  const p=new RegExp('น้ำหนัก\\s*'+kind+'\\s*[:：]?\\s*([0-9][0-9,.]*)\\s*(?:ตัน|กก\\.?|kg)?','i');
+  const x=t.match(p);return x?x[1].replace(/,/g,''):'';
+ };
+ v.gross=weight('เข้า');v.tare=weight('ออก');v.net=weight('สุทธิ');
+ // Sometimes labels are "ชั่งเข้า ... น้ำหนัก 29.030 ตัน".
+ if(!v.gross)v.gross=get(/ชั่งเข้า[^\n]{0,90}?น้ำหนัก\s*[:：]?\s*([\d,.]+)/i).replace(/,/g,'');
+ if(!v.tare)v.tare=get(/ชั่งออก[^\n]{0,90}?น้ำหนัก\s*[:：]?\s*([\d,.]+)/i).replace(/,/g,'');
+ return v;
+}
 function truckFill(o){for(const [k] of truckFields){const el=$('truck-'+k);if(el&&o[k]!=null&&o[k]!=='')el.value=o[k]}if(o.source_url){$('truck-source').value=o.source_url;$('truck-url').value=o.source_url;$('truck-open').href=o.source_url}truckAutoNet()}
 function truckAutoNet(){const a=$('truck-gross'),b=$('truck-tare'),c=$('truck-net');if(a.value!==''&&b.value!==''&&c.value===''){const x=Number(a.value)-Number(b.value);if(Number.isFinite(x)&&x>=0)c.value=x.toFixed(3)}}
-async function truckRead(){const s=$('truck-url').value.trim();let u;try{u=truckUrl(s)}catch(e){return truckNotify(e.message,true)}$('truck-source').value=s;$('truck-open').href=s;const num=u.pathname.match(/\/q\/(\d+)/)[1];$('truck-weigh_no').value=num;truckNotify('อ่านลิงก์ได้แล้ว กำลังตรวจสอบข้อมูลหน้าใบชั่ง...');try{const response=await fetch(s,{mode:'cors',credentials:'omit',cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const html=await response.text();const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('script,style,noscript').forEach(e=>e.remove());const data=truckParse(doc.body?.innerText||doc.body?.textContent||'');truckFill({...data,source_url:s});const n=Object.values(data).filter(Boolean).length;truckNotify(n?`ดึงข้อมูลได้ ${n} ช่อง กรุณาตรวจสอบก่อนบันทึก`:'เปิดหน้าเว็บได้ แต่ไม่พบข้อความใบชั่ง กรุณาวางข้อความจากหน้าเว็บด้านล่าง',!n)}catch(e){truckNotify('อ่านเลขชั่งจาก QR ได้แล้ว แต่เว็บไซต์ไม่อนุญาตให้ดึงเนื้อหาข้ามโดเมน หรือเชื่อมต่อไม่ได้ กรุณาเปิดใบชั่ง เลือกทั้งหมด > คัดลอก แล้วกดปุ่มสีฟ้า (ข้อมูลอื่นยังไม่ถูกยืนยัน)',true)}}
-function truckFromText(){const t=$('truck-text').value;if(!t.trim())return truckNotify('กรุณาวางข้อความใบชั่งก่อน',true);const data=truckParse(t);truckFill(data);truckNotify(`แยกข้อมูลจากข้อความได้ ${Object.values(data).filter(Boolean).length} ช่อง กรุณาตรวจสอบ`)}
+async function truckRead(){const s=$('truck-url').value.trim();let u;try{u=truckUrl(s)}catch(e){return truckNotify(e.message,true)}$('truck-source').value=s;$('truck-open').href=s;const num=u.pathname.match(/\/q\/(\d+)/)[1];$('truck-weigh_no').value=num;truckNotify('อ่านลิงก์ได้แล้ว กำลังตรวจสอบข้อมูลหน้าใบชั่ง...');try{const response=await fetch(s,{mode:'cors',credentials:'omit',cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const html=await response.text();const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('script,style,noscript').forEach(e=>e.remove());const data=truckParse(doc.body?.innerText||doc.body?.textContent||'');truckFill({...data,source_url:s});const n=Object.values(data).filter(Boolean).length;truckNotify(n?`ดึงข้อมูลได้ ${n} ช่อง กรุณาตรวจสอบก่อนบันทึก`:'เปิดหน้าเว็บได้ แต่ไม่พบข้อความใบชั่ง กรุณาวางข้อความจากหน้าเว็บด้านล่าง',!n);if(n)truckConfirm()}catch(e){truckNotify('อ่านเลขชั่งจาก QR ได้แล้ว แต่เว็บไซต์ไม่อนุญาตให้ดึงเนื้อหาข้ามโดเมน หรือเชื่อมต่อไม่ได้ กรุณาเปิดใบชั่ง เลือกทั้งหมด > คัดลอก แล้วกดปุ่มสีฟ้า (ข้อมูลอื่นยังไม่ถูกยืนยัน)',true)}}
+function truckFromText(){const t=$('truck-text').value;if(!t.trim())return truckNotify('กรุณาวางข้อความใบชั่งก่อน',true);const data=truckParse(t);truckFill(data);truckNotify(`แยกข้อมูลจากข้อความได้ ${Object.values(data).filter(Boolean).length} ช่อง กรุณาตรวจสอบ`);if(Object.values(data).some(Boolean))truckConfirm()}
 function truckStore(){localStorage.setItem(TRUCK_KEY,JSON.stringify(truckRows))}
 async function truckSave(){truckAutoNet();const r={};for(const [k] of truckFields)r[k]=$('truck-'+k).value.trim();r.source_url=$('truck-source').value.trim();if(!truckValidUrl(r.source_url))return truckNotify('ต้องมีลิงก์ใบชั่ง KTIS3 ที่ถูกต้อง',true);if(!r.weigh_no)r.weigh_no=new URL(r.source_url).pathname.split('/').pop();if(!r.plate&&!r.quota)return truckNotify('กรุณาระบุทะเบียนรถหรือโควต้าก่อนบันทึก',true);for(const k of ['gross','tare','net']){if(r[k]!==''&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0))return truckNotify('น้ำหนักต้องเป็นตัวเลขไม่ติดลบ',true)}if(r.gross!==''&&r.tare!==''&&Number(r.tare)>Number(r.gross))return truckNotify('น้ำหนักออกมากกว่าน้ำหนักเข้า กรุณาตรวจสอบ',true);
- const old=truckCurrent.id&&truckRows.find(x=>x.id===truckCurrent.id);r.id=old?.id||crypto.randomUUID();r.saved_at=old?.saved_at||truckNow();r.updated_at=truckNow();const i=truckRows.findIndex(x=>x.id===r.id);if(i>=0)truckRows[i]=r;else truckRows.push(r);try{truckStore()}catch(e){return truckNotify('พื้นที่เก็บข้อมูลในเครื่องเต็ม: '+e.message,true)}truckCurrent={};truckRender();truckNotify('บันทึกในเบราว์เซอร์แล้ว เวลา '+r.saved_at+' • กำลังลองบันทึกฐานข้อมูล...');if(USER&&sb){try{const {error}=await sb.from('cane_truck_yodyao').upsert(r,{onConflict:'id'});if(error)throw error;truckNotify('บันทึกในเครื่องและฐานข้อมูล Supabase สำเร็จ')}catch(e){truckNotify('บันทึกในเครื่องแล้ว แต่ยังไม่บันทึกฐานข้อมูล: '+e.message,true)}}else truckNotify('บันทึกในเครื่องนี้แล้ว • สามารถส่งออก Excel ได้')}
+ const old=truckCurrent.id&&truckRows.find(x=>x.id===truckCurrent.id);r.id=old?.id||crypto.randomUUID();r.saved_at=old?.saved_at||truckNow();r.updated_at=truckNow();const i=truckRows.findIndex(x=>x.id===r.id);if(i>=0)truckRows[i]=r;else truckRows.push(r);try{truckStore()}catch(e){return truckNotify('พื้นที่เก็บข้อมูลในเครื่องเต็ม: '+e.message,true)}truckCurrent={};truckRender();truckNotify('บันทึกในเบราว์เซอร์แล้ว เวลา '+r.saved_at+' • กำลังลองบันทึกฐานข้อมูล...');if(USER&&sb){try{const {error}=await sb.from('cane_truck_yodyao').upsert(r,{onConflict:'id'});if(error)throw error;truckNotify('บันทึกในเครื่องและฐานข้อมูล Supabase สำเร็จ')}catch(e){truckNotify('บันทึกในเครื่องแล้ว แต่ยังไม่บันทึกฐานข้อมูล: '+e.message,true)}}else truckNotify('บันทึกในเครื่องนี้แล้ว • สามารถส่งออก Excel ได้');setTimeout(()=>truckStart().catch(()=>{}),700)}
 function truckEdit(id){const r=truckRows.find(x=>x.id===id);if(!r)return;truckCurrent={...r};truckRender();window.scrollTo({top:0,behavior:'smooth'})}
 function truckDelete(id){if(!confirm('ลบรายการนี้จากเครื่อง?'))return;truckRows=truckRows.filter(x=>x.id!==id);truckStore();truckRender();truckNotify('ลบจากเครื่องแล้ว (ถ้าบันทึกบน Supabase ต้องลบจากฐานข้อมูลแยกต่างหาก)')}
 function truckClear(){truckCurrent={};truckRender()}
@@ -64,8 +81,9 @@ function truckConfirm(){
  r.source_url=$('truck-source')?.value.trim()||'';
  if(!truckValidUrl(r.source_url))return truckNotify('กรุณาสแกน QR หรือตรวจสอบลิงก์ใบชั่งก่อน',true);
  const fields=[...truckFields,['source_url','ลิงก์ใบชั่ง']];
- $('confirm-list').innerHTML='<dl>'+fields.map(([k,label])=>'<dt>'+truckEscape(label)+'</dt><dd>'+truckEscape(r[k]||'รอข้อมูล')+'</dd>').join('')+'</dl>';
+ $('confirm-list').innerHTML='<div class="plate-focus">ทะเบียนรถ <strong>'+truckEscape(r.plate||'ยังไม่พบทะเบียน')+'</strong></div><dl>'+fields.map(([k,label])=>'<dt>'+truckEscape(label)+'</dt><dd>'+truckEscape(r[k]||'รอข้อมูล')+'</dd>').join('')+'</dl>';
  $('truck-confirm').showModal();
 }
 truckRender();
+window.addEventListener('load',()=>{if(window.isSecureContext)truckStart().catch(()=>{});});
 </script></body></html>
