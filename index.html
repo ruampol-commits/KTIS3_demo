@@ -1,89 +1,200 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KTIS3 | บันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</title><link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet"><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script><style>
-*{box-sizing:border-box}body{margin:0;background:#f2f4f6;color:#273044;font:15px/1.55 Prompt,system-ui,sans-serif}header{background:#fff;box-shadow:0 2px 12px #0001;padding:15px max(16px,calc((100vw - 1120px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header strong{font-size:21px;color:#cf236c}header small{display:block;color:#667085}main{max-width:1120px;margin:auto;padding:18px 14px 45px}.box{background:#fff;border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 3px 18px #1621370b}h2,h3{color:#c82066}button,input,textarea{font:inherit;border:1px solid #d6dce3;border-radius:10px;padding:9px 12px;color:#263042;background:#fff}button{cursor:pointer}button.p{background:#d6246e;color:white;border-color:#d6246e;font-weight:600}button:hover{filter:brightness(.96)}button:focus-visible,input:focus-visible{outline:3px solid #f8a8d0}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #e9edf0;padding:9px;white-space:nowrap;text-align:left}th{background:#fff0f6;color:#ac1c59}.bad{color:#b42318}.ok{color:#16734b}.hero{padding:14px 0 4px}.hero h1{font-size:clamp(23px,4vw,32px);margin:0}.hero p{margin:6px 0 16px;color:#64748b}.dark{background:#10172b;color:#f3f4f6}.dark header,.dark .box{background:#1c2740}.dark input,.dark textarea,.dark button:not(.p){background:#111b30;color:#fff;border-color:#46536a}.dark th{background:#40243c;color:#fff}
-.truck-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.truck-top button{min-height:43px}.truck-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:14px 0}.truck-grid label{display:flex;flex-direction:column;gap:4px;font-weight:600}.truck-grid input,.truck-grid select{width:100%;min-height:40px}.truck-scanner{max-width:520px;margin:12px auto}.truck-scanner video{width:100%;max-height:380px;object-fit:cover}.truck-note{font-size:13px;color:#8d4356}.truck-scroll{overflow-x:auto}.truck-scroll td,.truck-scroll th{text-align:left}.truck-scroll a{overflow-wrap:anywhere}.truck-good{color:#157347}.truck-warn{color:#bb5b00}.truck-frame{width:100%;height:390px;border:1px solid #ddd;border-radius:12px}.dark .truck-note{color:#ffc2da}
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ระบบสแกนคิวอ้อย KTIS 3</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+:root{--o:#ee6018;--ink:#0f172a;--mute:#64748b;--line:#dde1e8;--soft:#f4f5f8;--ok:#15803d}
+*{box-sizing:border-box}body{margin:0;font-family:Prompt,sans-serif;background:#e9ebf0;color:var(--ink)}
+main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+section{background:#fff;border-radius:14px;padding:18px;min-width:0}.wide{grid-column:1/-1}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 10px}
+button,.btn{font:600 14px Prompt,sans-serif;border:1px solid var(--line);background:#fff;border-radius:99px;padding:9px 16px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block;margin:3px 0}
+.p{background:var(--o);border-color:var(--o);color:#fff}
+input,textarea{font:14px Prompt,sans-serif;width:100%;padding:9px;border:1px solid var(--line);border-radius:10px}
+video{width:100%;border-radius:10px}#status{color:var(--o);font-weight:600;min-height:22px}
+#q{font-size:54px;font-weight:700;letter-spacing:3px;line-height:1.1}
+.badge{display:inline-block;background:#ecfdf3;color:var(--ok);border-radius:99px;padding:4px 14px;font-weight:600}
+.steps{display:flex;text-align:center;border:1px solid var(--line);border-radius:12px;padding:12px 0;margin:12px 0}
+.steps div{flex:1;font-size:13px;color:var(--mute)}.steps div:before{content:"○";display:block;font-size:20px}
+.steps .on{color:var(--o);font-weight:600}.steps .on:before{content:"●"}
+.g{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.c{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px;grid-column:span 6;overflow-wrap:anywhere}
+.c small{display:block;color:var(--mute)}.c b{font-size:17px}.h{grid-column:span 3}.t{grid-column:span 2}.net{background:#fde8dc;color:var(--o)}
+.scroll{overflow:auto;max-height:340px}table{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
+th,td{border:1px solid var(--line);padding:5px 9px;text-align:left}th{background:var(--soft)}
+dialog{border:0;border-radius:18px;padding:20px;width:min(460px,94vw)}dialog::backdrop{background:#0008}
+dialog label{display:block;font-size:12px;color:var(--mute);margin-top:6px}
+</style></head><body>
+<main>
+<section class="wide"><h1>ระบบสแกนคิวอ้อย KTIS 3</h1><div id="status" role="status">กำลังเตรียมระบบ…</div></section>
 
-.copy-blue{background:#087dd5!important;border-color:#087dd5!important;color:#fff!important;font-weight:700;box-shadow:0 5px 15px #087dd544}.copy-blue:hover{background:#0566b2!important}header{border-bottom:4px solid #ff611d;background:#f8f8fc}header strong{color:#142139}body{background:linear-gradient(135deg,#f1e5ef,#f6f7fd 45%,#f4e4ee)}.box{border:1px solid #f2d9e3;box-shadow:0 12px 35px #28354b10}.hero{border-left:5px solid #ff611d;padding-left:18px;margin-bottom:18px}.hero h1{color:#111b31}.truck-scanner{border:2px dashed #fa6527;border-radius:20px;overflow:hidden}.confirm-dialog{border:0;border-top:6px solid #ff611d;border-radius:22px;max-width:min(94vw,650px);width:100%;padding:24px;box-shadow:0 20px 60px #0004}.confirm-dialog::backdrop{background:#10172999}.confirm-dialog dl{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin:10px 0}.confirm-dialog dt{color:#687388}.confirm-dialog dd{margin:0;font-weight:700;overflow-wrap:anywhere}.confirm-dialog .truck-top{margin-top:18px}.dark .confirm-dialog{background:#1c2740;color:#fff}
+<section>
+<h2>1. สแกนคิวอาร์</h2>
+<button class="p" onclick="camera()">เปิดกล้องสแกน</button>
+<label class="btn">เลือกรูปสลิป<input type="file" accept="image/*" hidden onchange="qrFile(this.files[0]);this.value=''"></label>
+<video id="v" playsinline hidden></video>
+<p><input id="link" placeholder="ลิงก์จากคิวอาร์ (สแกนหรือวางเอง)"></p>
+<button onclick="openLink()">เปิดหน้าลิงก์</button>
+<h2 style="margin-top:18px">2. จับภาพหน้าลิงก์</h2>
+<button class="p" onclick="capture()">แคปหน้าจอแล้วอ่าน</button>
+<label class="btn">เลือกภาพแคป<input type="file" accept="image/*" hidden onchange="ocr(this.files[0]);this.value=''"></label>
+<p style="color:var(--mute);font-size:13px">หรือกด Win+Shift+S ครอบเฉพาะหน้าคิว แล้วกด Ctrl+V ที่หน้านี้</p>
+<h2>3. ข้อความที่อ่านได้</h2>
+<textarea id="text" rows="12"></textarea>
+<button onclick="copyText()">คลุมดำและคัดลอก</button>
+<button onclick="review()">จับข้อความลงช่องอีกครั้ง</button>
+</section>
 
-.verify-icon{width:58px;height:58px;border-radius:50%;background:#e2f7eb;color:#12804b;display:grid;place-items:center;font-size:35px;font-weight:800;margin:0 auto 12px}.plate-focus{background:#fff3e8;border:2px solid #fa6527;border-radius:14px;padding:13px;text-align:center;margin:15px 0;font-weight:600}.plate-focus strong{display:block;font-size:clamp(23px,4vw,32px);color:#0e1a32}.confirm-dialog .p{background:#fb661e;border-color:#fb661e;color:#111}.confirm-dialog .truck-top{justify-content:center}
-</style></head><body><header><div><strong>KTIS3 Weighbridge</strong><small>ระบบบันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</small></div><button onclick="document.body.classList.toggle('dark')">◐ เปลี่ยนธีม</button></header><main><div class="hero"><h1>ชั่งเข้า · อ่านข้อมูลใบชั่ง</h1><p>สแกน • ตรวจสอบ • บันทึก • ส่งออก Excel</p></div><div id="view"></div></main><dialog id="truck-confirm" class="confirm-dialog"><div class="verify-icon">✓</div><h2 style="text-align:center">ตรวจสอบทะเบียนก่อนส่งข้อมูล</h2><p style="text-align:center">โปรดตรวจสอบทะเบียนรถและน้ำหนักให้ถูกต้อง</p><div id="confirm-list"></div><div class="truck-top"><button class="p" onclick="truckSave();document.getElementById('truck-confirm').close()">✅ ยืนยันส่งข้อมูล</button><button onclick="document.getElementById('truck-confirm').close()">✏️ แก้ไขข้อมูล</button></div></dialog><script>
-const $=id=>document.getElementById(id);const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');const USER=null,sb=null;
-// Truck intake module: separate from daily cane actuals.
-const TRUCK_KEY='ktis3_yodyao_trucks_v1';
-const truckFields=[['queue_status','สถานะคิว'],['queue_no','เลขคิว'],['weigh_no','เลขชั่ง'],['plate','ทะเบียนรถ'],['truck_no','รถเบอร์'],['quota','โควต้า'],['name','ชื่อโควต้า'],['cane_type','ประเภทอ้อย'],['in_at','เวลาชั่งเข้า'],['out_at','เวลาชั่งออก'],['gross','น้ำหนักเข้า (ตัน)'],['tare','น้ำหนักออก (ตัน)'],['net','น้ำหนักสุทธิ (ตัน)']];
-let truckScan=null,truckBusy=false,truckRows=[],truckCurrent={},truckMessage='';
-try{truckRows=JSON.parse(localStorage.getItem(TRUCK_KEY)||'[]');if(!Array.isArray(truckRows))truckRows=[]}catch(e){truckRows=[]}
-const truckEscape=s=>esc(s??'');
-function truckNotify(s,err=false){truckMessage=s;const el=$('truck-status');if(el){el.textContent=s;el.className=err?'bad':'ok'}}
-function truckNow(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`}
-function truckRender(){const v=$('view');v.innerHTML=`<div class="box"><h2>🚚 บันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</h2><p class="truck-note">สแกน QR จากใบชั่ง KTIS3 ด้วยกล้องมือถือ แล้วตรวจสอบข้อมูลก่อนบันทึก • กล้องต้องเปิดผ่าน HTTPS หรือ localhost</p><div class="truck-top"><button class="p" onclick="truckStart()">📷 เปิดกล้องสแกน QR</button><button onclick="truckStop()">หยุดกล้อง</button><button class="copy-blue" onclick="truckClipboard()">📋 คัดลอกข้อความลงช่อง</button><button onclick="truckExport()">📊 ส่งออก Excel</button></div><div id="truck-scanner" class="truck-scanner"></div><p id="truck-status" role="status" aria-live="polite">${truckEscape(truckMessage)}</p><label>ลิงก์จาก QR (หรือวางลิงก์เอง)<br><input id="truck-url" style="width:100%" placeholder="https://ktis3weighbridge.ktisx.com/q/006490?t=..." value="${truckEscape(truckCurrent.source_url||'')}"></label><p><button onclick="truckRead()">อ่านลิงก์และดึงข้อมูล</button> <button onclick="truckTogglePage()">เปิดหน้าใบชั่งด้านล่าง</button> <a id="truck-open" target="_blank" rel="noopener noreferrer" href="#">เปิดลิงก์ในแท็บใหม่</a></p><div id="truck-page" hidden><p class="truck-note">หากเว็บต้นทางไม่อนุญาตให้อ่านโดยตรง ให้เปิดใบชั่ง เลือกทั้งหมด > คัดลอก แล้วกลับมากดปุ่มสีฟ้า ระบบจะวางและแยกช่องให้อัตโนมัติ</p><iframe id="truck-iframe" class="truck-frame" title="หน้าใบชั่ง KTIS3" referrerpolicy="no-referrer"></iframe></div><details><summary>วางข้อความจากหน้าใบชั่งเพื่ออ่านข้อมูล (กรณีเว็บไซต์ป้องกันการดึงข้อมูล)</summary><textarea id="truck-text" rows="7" style="width:100%;border-radius:10px;padding:10px" placeholder="วางข้อความจากใบชั่งที่นี่"></textarea><p><button onclick="truckFromText()">แยกข้อมูลจากข้อความ</button></p></details><h3>ตรวจสอบ / แก้ไขข้อมูล</h3><div class="truck-grid">${truckFields.map(([k,label])=>`<label>${label}<input id="truck-${k}" value="${truckEscape(truckCurrent[k]??'')}" ${['gross','tare','net'].includes(k)?'type="number" min="0" step="0.001"':'type="text"'}></label>`).join('')}</div><p><label>ลิงก์ต้นทาง <input id="truck-source" style="width:100%" value="${truckEscape(truckCurrent.source_url||'')}"></label></p><div class="truck-top"><button class="p" onclick="truckConfirm()">✅ ตรวจสอบและยืนยันบันทึก</button><button onclick="truckClear()">ล้างฟอร์ม</button></div><p class="truck-note">น้ำหนักสุทธิจะคำนวณเมื่อมีน้ำหนักเข้าและออกครบ หากไม่มีข้อมูลจะเว้นว่าง ไม่สร้างค่าขึ้นเอง</p></div><div class="box" style="margin-top:12px"><h3>รายการที่บันทึกไว้</h3><div class="truck-scroll"><table><thead><tr>${[['saved_at','วันที่เวลาบันทึก'],...truckFields,['source_url','ลิงก์']].map(x=>`<th>${x[1]}</th>`).join('')}<th>จัดการ</th></tr></thead><tbody>${truckRows.slice().reverse().map(r=>`<tr>${[['saved_at',''],...truckFields,['source_url','']].map(([k])=>`<td>${k==='source_url'?`<a target="_blank" rel="noopener noreferrer" href="${truckEscape(r[k]||'#')}">เปิดใบชั่ง</a>`:truckEscape(r[k]??'')}</td>`).join('')}<td><button onclick="truckEdit('${truckEscape(r.id)}')">แก้ไข</button> <button onclick="truckDelete('${truckEscape(r.id)}')">ลบ</button></td></tr>`).join('')}</tbody></table></div></div>`;
- const a=$('truck-open');if(truckCurrent.source_url&&truckValidUrl(truckCurrent.source_url))a.href=truckCurrent.source_url;
-}
-function truckValidUrl(s){try{const u=new URL(s);return u.protocol==='https:'&&u.hostname==='ktis3weighbridge.ktisx.com'&&/^\/q\/\d+\/?$/.test(u.pathname)}catch(e){return false}}
-function truckUrl(s){if(!truckValidUrl(s))throw Error('QR ไม่ใช่ลิงก์ใบชั่ง KTIS3 ที่รองรับ');return new URL(s)}
-async function truckStart(){if(truckScan)return;const box=$('truck-scanner');if(!box)return;try{if(!window.Html5Qrcode)throw Error('โหลดตัวสแกนไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต');truckScan=new Html5Qrcode('truck-scanner');await truckScan.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>{const n=Math.min(260,w-24,h-24);return {width:n,height:n}}},async text=>{if(truckBusy)return;truckBusy=true;await truckStop();$('truck-url').value=text;await truckRead();truckBusy=false},()=>{});truckNotify('กำลังสแกน QR กรุณาจ่อกล้องให้เห็นโค้ดครบ')}catch(e){truckNotify('เปิดกล้องไม่ได้: '+e.message,true);await truckStop()}}
-async function truckStop(){if(!truckScan)return;const x=truckScan;truckScan=null;try{if(x.isScanning)await x.stop();x.clear()}catch(e){}}
-function truckTogglePage(){const u=$('truck-url').value.trim();if(!truckValidUrl(u))return truckNotify('กรุณาใส่ลิงก์ KTIS3 ที่ถูกต้อง',true);const box=$('truck-page');box.hidden=!box.hidden;if(!box.hidden)$('truck-iframe').src=u;$('truck-open').href=u}
-function truckPick(t,patterns){for(const p of patterns){const m=t.match(p);if(m)return m[1].trim()}return ''}
-function truckParse(text){
- const t=String(text).replace(/\u00a0/g,' ').replace(/\r/g,'\n').replace(/[ \t]+/g,' ');
- const get=(...p)=>truckPick(t,p);
- const v={};
- v.queue_status=get(/สถานะ(?:คิว|การชั่ง)\s*[:：]?\s*([^\n]+)/i,/(ชั่งเข้า\s*ใบที่\s*\d+)/i,/(ชั่งออก\s*ใบที่\s*\d+)/i);
- v.queue_no=get(/เลขคิว\s*[:：]?\s*([\d/\-]+)/i,/ลำดับคิว\s*[:：]?\s*([\d/\-]+)/i);
- v.weigh_no=get(/เลขชั่ง\s*[:：]?\s*(\d+)/i);
- v.plate=get(/ทะเบียน(?:รถ)?\s*[:：]?\s*([^\n]+)/i);
- v.truck_no=get(/รถเบอร์\s*[:：]?\s*([^\n]+)/i);
- v.quota=get(/(?:โควต้า|โควตา)\s*[:：]?\s*([^\n]+)/i);
- v.name=get(/(?:ชื่อโควต้า|ชื่อโควตา)\s*[:：]?\s*([^\n]+)/i);
- v.cane_type=get(/ประเภทอ้อย\s*[:：]?\s*([^\n]+)/i);
- v.in_at=get(/ชั่งเข้า\s*(\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?)/i);
- v.out_at=get(/ชั่งออก\s*(\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d)?)/i);
- // Accept both "น้ำหนักเข้า 29.030 ตัน" and label/value separated by a newline.
- const weight=(kind)=>{
-  const p=new RegExp('น้ำหนัก\\s*'+kind+'\\s*[:：]?\\s*([0-9][0-9,.]*)\\s*(?:ตัน|กก\\.?|kg)?','i');
-  const x=t.match(p);return x?x[1].replace(/,/g,''):'';
- };
- v.gross=weight('เข้า');v.tare=weight('ออก');v.net=weight('สุทธิ');
- // Sometimes labels are "ชั่งเข้า ... น้ำหนัก 29.030 ตัน".
- if(!v.gross)v.gross=get(/ชั่งเข้า[^\n]{0,90}?น้ำหนัก\s*[:：]?\s*([\d,.]+)/i).replace(/,/g,'');
- if(!v.tare)v.tare=get(/ชั่งออก[^\n]{0,90}?น้ำหนัก\s*[:：]?\s*([\d,.]+)/i).replace(/,/g,'');
- return v;
-}
-function truckFill(o){for(const [k] of truckFields){const el=$('truck-'+k);if(el&&o[k]!=null&&o[k]!=='')el.value=o[k]}if(o.source_url){$('truck-source').value=o.source_url;$('truck-url').value=o.source_url;$('truck-open').href=o.source_url}truckAutoNet()}
-function truckAutoNet(){const a=$('truck-gross'),b=$('truck-tare'),c=$('truck-net');if(a.value!==''&&b.value!==''&&c.value===''){const x=Number(a.value)-Number(b.value);if(Number.isFinite(x)&&x>=0)c.value=x.toFixed(3)}}
-async function truckRead(){const s=$('truck-url').value.trim();let u;try{u=truckUrl(s)}catch(e){return truckNotify(e.message,true)}$('truck-source').value=s;$('truck-open').href=s;const num=u.pathname.match(/\/q\/(\d+)/)[1];$('truck-weigh_no').value=num;truckNotify('อ่านลิงก์ได้แล้ว กำลังตรวจสอบข้อมูลหน้าใบชั่ง...');try{const response=await fetch(s,{mode:'cors',credentials:'omit',cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const html=await response.text();const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('script,style,noscript').forEach(e=>e.remove());const data=truckParse(doc.body?.innerText||doc.body?.textContent||'');truckFill({...data,source_url:s});const n=Object.values(data).filter(Boolean).length;truckNotify(n?`ดึงข้อมูลได้ ${n} ช่อง กรุณาตรวจสอบก่อนบันทึก`:'เปิดหน้าเว็บได้ แต่ไม่พบข้อความใบชั่ง กรุณาวางข้อความจากหน้าเว็บด้านล่าง',!n);if(n)truckConfirm()}catch(e){truckNotify('อ่านเลขชั่งจาก QR ได้แล้ว แต่เว็บไซต์ไม่อนุญาตให้ดึงเนื้อหาข้ามโดเมน หรือเชื่อมต่อไม่ได้ กรุณาเปิดใบชั่ง เลือกทั้งหมด > คัดลอก แล้วกดปุ่มสีฟ้า (ข้อมูลอื่นยังไม่ถูกยืนยัน)',true)}}
-function truckFromText(){const t=$('truck-text').value;if(!t.trim())return truckNotify('กรุณาวางข้อความใบชั่งก่อน',true);const data=truckParse(t);truckFill(data);truckNotify(`แยกข้อมูลจากข้อความได้ ${Object.values(data).filter(Boolean).length} ช่อง กรุณาตรวจสอบ`);if(Object.values(data).some(Boolean))truckConfirm()}
-function truckStore(){localStorage.setItem(TRUCK_KEY,JSON.stringify(truckRows))}
-async function truckSave(){truckAutoNet();const r={};for(const [k] of truckFields)r[k]=$('truck-'+k).value.trim();r.source_url=$('truck-source').value.trim();if(!truckValidUrl(r.source_url))return truckNotify('ต้องมีลิงก์ใบชั่ง KTIS3 ที่ถูกต้อง',true);if(!r.weigh_no)r.weigh_no=new URL(r.source_url).pathname.split('/').pop();if(!r.plate&&!r.quota)return truckNotify('กรุณาระบุทะเบียนรถหรือโควต้าก่อนบันทึก',true);for(const k of ['gross','tare','net']){if(r[k]!==''&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0))return truckNotify('น้ำหนักต้องเป็นตัวเลขไม่ติดลบ',true)}if(r.gross!==''&&r.tare!==''&&Number(r.tare)>Number(r.gross))return truckNotify('น้ำหนักออกมากกว่าน้ำหนักเข้า กรุณาตรวจสอบ',true);
- const old=truckCurrent.id&&truckRows.find(x=>x.id===truckCurrent.id);r.id=old?.id||crypto.randomUUID();r.saved_at=old?.saved_at||truckNow();r.updated_at=truckNow();const i=truckRows.findIndex(x=>x.id===r.id);if(i>=0)truckRows[i]=r;else truckRows.push(r);try{truckStore()}catch(e){return truckNotify('พื้นที่เก็บข้อมูลในเครื่องเต็ม: '+e.message,true)}truckCurrent={};truckRender();truckNotify('บันทึกในเบราว์เซอร์แล้ว เวลา '+r.saved_at+' • กำลังลองบันทึกฐานข้อมูล...');if(USER&&sb){try{const {error}=await sb.from('cane_truck_yodyao').upsert(r,{onConflict:'id'});if(error)throw error;truckNotify('บันทึกในเครื่องและฐานข้อมูล Supabase สำเร็จ')}catch(e){truckNotify('บันทึกในเครื่องแล้ว แต่ยังไม่บันทึกฐานข้อมูล: '+e.message,true)}}else truckNotify('บันทึกในเครื่องนี้แล้ว • สามารถส่งออก Excel ได้');setTimeout(()=>truckStart().catch(()=>{}),700)}
-function truckEdit(id){const r=truckRows.find(x=>x.id===id);if(!r)return;truckCurrent={...r};truckRender();window.scrollTo({top:0,behavior:'smooth'})}
-function truckDelete(id){if(!confirm('ลบรายการนี้จากเครื่อง?'))return;truckRows=truckRows.filter(x=>x.id!==id);truckStore();truckRender();truckNotify('ลบจากเครื่องแล้ว (ถ้าบันทึกบน Supabase ต้องลบจากฐานข้อมูลแยกต่างหาก)')}
-function truckClear(){truckCurrent={};truckRender()}
-async function truckCloudLoad(){if(!USER||!sb)return truckNotify('กรุณาเข้าสู่ระบบก่อนโหลดฐานข้อมูล',true);try{let all=[];for(let i=0;;i+=1000){const {data,error}=await sb.from('cane_truck_yodyao').select('*').order('saved_at',{ascending:true}).range(i,i+999);if(error)throw error;all.push(...data);if(data.length<1000)break}const map=new Map([...truckRows,...all].map(r=>[r.id,r]));truckRows=[...map.values()];truckStore();truckRender();truckNotify(`โหลดข้อมูลฐานข้อมูลสำเร็จ ${all.length} รายการ รวมกับข้อมูลในเครื่องแล้ว`)}catch(e){truckNotify('โหลดข้อมูลไม่ได้: '+e.message,true)}}
-function truckExport(){if(!truckRows.length)return truckNotify('ยังไม่มีรายการสำหรับส่งออก',true);if(!window.XLSX)return truckNotify('โหลดไลบรารี Excel ไม่ได้',true);const columns=[['saved_at','วันที่เวลาบันทึก'],['updated_at','แก้ไขล่าสุด'],...truckFields,['source_url','ลิงก์ใบชั่ง']];const aoa=[columns.map(x=>x[1]),...truckRows.map(r=>columns.map(([k])=>r[k]??''))];const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=columns.map(([k])=>({wch:k==='source_url'?68:k==='name'?32:22}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'รถบรรทุกอ้อยยอดยาว');XLSX.writeFile(wb,'รถบรรทุกอ้อยยอดยาว_'+new Date().toISOString().slice(0,10)+'.xlsx');truckNotify('ส่งออก Excel แล้ว '+truckRows.length+' รายการ')}
+<section>
+<small>สถานะคิว</small><div id="q">------</div><span class="badge" id="st">รอสแกน</span>
+<div class="steps" id="steps"><div>คิว</div><div>ชั่งเข้า</div><div>ดัมพ์</div><div>ชั่งออก</div></div>
+<h2>ข้อมูลรถและอ้อย</h2>
+<div class="g">
+<div class="c h"><small>ทะเบียน</small><b id="plate">-</b></div><div class="c h"><small>แปลง</small><b id="plot">-</b></div>
+<div class="c"><small>โควต้า</small><b id="quota">-</b></div>
+<div class="c"><small>ดัมพ์</small><b id="dump">-</b></div></div>
+<h2>น้ำหนัก (ตัน)</h2>
+<div class="g"><div class="c t"><small>ชั่งเข้า</small><b id="win">-</b></div><div class="c t"><small>ชั่งออก</small><b id="wout">-</b></div><div class="c t net"><small>สุทธิ</small><b id="net">-</b></div>
+<div class="c"><small>ลิงก์คิวล่าสุด</small><a id="last" target="_blank" rel="noopener">-</a></div></div>
+<button class="p" onclick="openForm()">ตรวจสอบและบันทึก</button>
+</section>
 
+<section class="wide">
+<h2>ข้อมูลประจำวัน</h2>
+<input type="date" id="day" style="width:auto" onchange="list()">
+<button class="p" onclick="excel()">ส่งออก Excel</button>
+<button onclick="backup()">สำรองฐานข้อมูล</button>
+<p id="sum"></p><div class="scroll" id="list"></div>
+<h2 style="margin-top:18px">Run SQL (ตารางชื่อ queue)</h2>
+<textarea id="sql" rows="3">SELECT work_date, COUNT(*) เที่ยว, ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date</textarea>
+<button onclick="runSQL()">Run SQL</button><div class="scroll" id="result"></div>
+</section>
+</main>
 
-// Clipboard access requires a user gesture and browser permission. Cross-origin iframe content cannot be selected by this page.
-async function truckClipboard(){
+<dialog id="dlg"><h2>ตรวจสอบก่อนบันทึก</h2><div id="form"></div><p id="warn" style="color:#b91c1c"></p>
+<button class="p" onclick="save()">บันทึกส่ง</button> <button onclick="dlg.close()">ปิด</button></dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const F={queue_no:['เลขคิว','q'],status:['สถานะ','st'],plate:['ทะเบียน','plate'],plot:['แปลง','plot'],quota:['โควต้า','quota'],dump:['ดัมพ์','dump'],weigh_in:['ชั่งเข้า','win'],weigh_out:['ชั่งออก','wout'],net:['สุทธิ','net'],link:['ลิงก์','last']};
+const COLS=['work_date','saved_at',...Object.keys(F)];
+const HEAD=['วันที่','เวลา',...Object.values(F).map(x=>x[0])];
+const today=()=>new Date().toLocaleDateString('en-CA');
+const say=m=>$('status').textContent=m;
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let db,SQL,data={},stream,busy=false;
+
+/* ฐานข้อมูล SQLite เก็บถาวรใน IndexedDB ของเบราว์เซอร์ */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('cane',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function store(val){const d=await idb();return new Promise((ok,no)=>{const t=d.transaction('f',val?'readwrite':'readonly'),s=t.objectStore('f'),r=val?s.put(val,'db'):s.get('db');t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)})}
+(async()=>{
  try{
-  if(!navigator.clipboard?.readText)throw Error('เบราว์เซอร์ไม่รองรับการอ่านคลิปบอร์ด');
-  const text=await navigator.clipboard.readText();
-  if(!text.trim())throw Error('คลิปบอร์ดยังไม่มีข้อความ กรุณาคัดลอกข้อความจากหน้าใบชั่งก่อน');
-  const area=$('truck-text');area.value=text;
-  const data=truckParse(text);truckFill(data);
-  const n=Object.values(data).filter(Boolean).length;
-  truckNotify('วางข้อความลงช่องแล้ว แยกข้อมูลได้ '+n+' ช่อง');
-  if(n)truckConfirm();
- }catch(e){truckNotify('ยังคัดลอกไม่ได้: '+e.message+' • ให้เปิดหน้าใบชั่ง เลือกทั้งหมด > คัดลอก แล้วกลับมากดปุ่มสีฟ้า',true)}
+  SQL=await initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/'+f});
+  const old=await store();db=new SQL.Database(old);
+  db.run(`CREATE TABLE IF NOT EXISTS queue(work_date TEXT,saved_at TEXT,queue_no TEXT,status TEXT,plate TEXT,plot TEXT,quota TEXT,dump TEXT,weigh_in REAL,weigh_out REAL,net REAL,link TEXT,UNIQUE(work_date,queue_no))`);
+  $('day').value=today();list();say('พร้อมสแกน');
+ }catch(e){say('เปิดฐานข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช: '+e.message)}
+})();
+
+/* คิวอาร์ */
+function decode(src,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);return jsQR(x.getImageData(0,0,w,h).data,w,h)?.data}
+function got(t){$('link').value=t;stopCam();say('อ่านคิวอาร์แล้ว กด "เปิดหน้าลิงก์" แล้วจับภาพ');openLink()}
+async function camera(){
+ try{stopCam();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=$('v');v.srcObject=stream;v.hidden=false;await v.play();
+  (function tick(){if(!stream)return;if(v.videoWidth){const t=decode(v,v.videoWidth,v.videoHeight);if(t)return got(t)}requestAnimationFrame(tick)})();
+ }catch(e){say('เปิดกล้องไม่ได้ อนุญาตการใช้กล้อง หรือเลือกรูปสลิปแทน')}
 }
-function truckConfirm(){
- const r={};for(const [k] of truckFields)r[k]=$('truck-'+k)?.value.trim()||'';
- r.source_url=$('truck-source')?.value.trim()||'';
- if(!truckValidUrl(r.source_url))return truckNotify('กรุณาสแกน QR หรือตรวจสอบลิงก์ใบชั่งก่อน',true);
- const fields=[...truckFields,['source_url','ลิงก์ใบชั่ง']];
- $('confirm-list').innerHTML='<div class="plate-focus">ทะเบียนรถ <strong>'+truckEscape(r.plate||'ยังไม่พบทะเบียน')+'</strong></div><dl>'+fields.map(([k,label])=>'<dt>'+truckEscape(label)+'</dt><dd>'+truckEscape(r[k]||'รอข้อมูล')+'</dd>').join('')+'</dl>';
- $('truck-confirm').showModal();
+function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('v').hidden=true}
+async function qrFile(f){if(!f)return;const i=await createImageBitmap(f),t=decode(i,i.width,i.height);t?got(t):say('ไม่พบคิวอาร์ในรูป ลองถ่ายให้ชัดและตรง')}
+function openLink(){const u=$('link').value.trim();if(!/^https?:\/\//i.test(u))return say('ยังไม่มีลิงก์ที่ถูกต้อง');
+ if(!window.open(u,'qrpage','width=480,height=900'))say('เบราว์เซอร์บล็อกหน้าต่าง กด "เปิดหน้าลิงก์" อีกครั้ง')}
+
+/* จับภาพและ OCR */
+async function capture(){
+ let s;try{s=await navigator.mediaDevices.getDisplayMedia({video:true});const v=document.createElement('video');v.srcObject=s;await v.play();await new Promise(r=>setTimeout(r,500));
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(ocr)}
+ catch(e){say('แคปหน้าจอไม่ได้ ใช้การวางภาพ (Ctrl+V) หรือเลือกภาพแทน')}
+ finally{s?.getTracks().forEach(t=>t.stop())}
 }
-truckRender();
-window.addEventListener('load',()=>{if(window.isSecureContext)truckStart().catch(()=>{});});
+document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();ocr(f)}});
+async function ocr(blob){
+ if(!blob||busy)return;busy=true;say('กำลังอ่านข้อความ… (ครั้งแรกโหลดภาษาไทยสักครู่)');
+ try{const i=await createImageBitmap(blob),k=Math.min(2,2400/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;
+  const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.2)';x.drawImage(i,0,0,c.width,c.height);
+  const r=await Tesseract.recognize(c,'tha+eng');$('text').value=r.data.text;await copyText();review()}
+ catch(e){say('อ่านภาพไม่สำเร็จ: '+e.message)}
+ busy=false;
+}
+async function copyText(){const t=$('text');t.focus();t.select();try{await navigator.clipboard.writeText(t.value);say('คัดลอกข้อความแล้ว')}catch{say('คลุมดำแล้ว กด Ctrl+C เพื่อคัดลอก')}}
+
+/* แยกข้อความลงช่อง */
+function parse(s){
+ s=s.replace(/(\d)\s*,\s*(\d{3})\b/g,'$1.$2');
+ const th=w=>[...w].join('\\s*'),m=r=>s.match(r);
+ const nums=s.match(/\b\d{1,3}\.\d{3}\b/g)||[];
+ const p=m(/([ก-ฮ](?:\s*[ก-ฮ]){0,2})\s*\.?\s*(\d{2})\s*-\s*(\d{4})\s*(\([^)\n]*\))?/);
+ const q=m(/(\d{6})[^\dก-๙\n]*((?:น\s*า\s*[ยง]|น\s*\.\s*ส|บ\s*ร\s*ิ|ห\s*จ\s*ก)[^\n]*)/);
+ const no=m(/^\s*(\d{6})\s*$/m)||m(/\b(\d{6})\b/);
+ const bay=m(new RegExp(th('แท่น')+'\\s*(\\d+)')),seq=m(new RegExp(th('ลำดับเท')+'\\s*(\\d+)'));
+ const out=m(new RegExp(th('ชั่งออกแล้ว'))),inn=m(new RegExp(th('ชั่งเข้าแล้ว')));
+ return{queue_no:no?.[1]||$('link').value.match(/\/q\/(\d+)/)?.[1]||'',
+  status:out?'ชั่งออกแล้ว':inn?'ชั่งเข้าแล้ว':nums.length>2?'ชั่งออกแล้ว':'',
+  plate:p?p[1].replace(/\s/g,'')+'.'+p[2]+'-'+p[3]+(p[4]||''):'',
+  plot:m(/\b\d{7}\b/)?.[0]||'',
+  quota:q?q[1]+' · '+q[2].trim():'',
+  dump:[bay&&'แท่น '+bay[1],seq&&'ลำดับเท '+seq[1]].filter(Boolean).join(' · '),
+  weigh_in:nums[0]||'',weigh_out:nums[1]||'',net:nums[2]||'',link:$('link').value.trim()};
+}
+function show(){for(const[k,[,id]]of Object.entries(F))$(id).textContent=data[k]||'-';
+ $('last').href=/^https?:/i.test(data.link)?data.link:'#';
+ const n=data.status==='ชั่งออกแล้ว'?4:data.dump?3:data.weigh_in?2:data.queue_no?1:0;
+ [...$('steps').children].forEach((e,i)=>e.className=i<n?'on':'')}
+function review(){if(!$('text').value.trim())return say('ยังไม่มีข้อความ จับภาพก่อน');data=parse($('text').value);show();openForm()}
+
+/* ป๊อปอัปแก้ไข / บันทึก */
+function openForm(){
+ $('form').innerHTML=Object.entries(F).map(([k,[n]])=>`<label>${n}<input id="f_${k}" value="${esc(data[k])}"></label>`).join('');
+ check();$('form').oninput=check;if(!$('dlg').open)$('dlg').showModal();
+}
+function check(){const v=k=>parseFloat($('f_'+k).value),d=v('weigh_in')-v('weigh_out')-v('net');
+ let w=Math.abs(d)>0.0005?'น้ำหนักไม่ตรง: ชั่งเข้า − ชั่งออก ไม่เท่ากับสุทธิ':'';
+ const u=$('f_link').value.match(/\/q\/(\d+)/);if(u&&u[1]!==$('f_queue_no').value)w+=' เลขคิวไม่ตรงกับลิงก์ ('+u[1]+')';
+ $('warn').textContent=w}
+async function save(){
+ if(!db)return;for(const k in F)data[k]=$('f_'+k).value.trim();
+ if(!data.queue_no){$('warn').textContent='กรอกเลขคิวก่อนบันทึก';return}
+ const d=today(),dup=db.exec('SELECT saved_at FROM queue WHERE work_date=? AND queue_no=?',[d,data.queue_no]);
+ if(dup.length&&$('warn').dataset.dup!==data.queue_no){$('warn').dataset.dup=data.queue_no;$('warn').textContent=`มาแล้ว: คิว ${data.queue_no} บันทึกเมื่อ ${dup[0].values[0][0]} กด "บันทึกส่ง" อีกครั้งเพื่อบันทึกทับ`;return}
+ db.run(`INSERT OR REPLACE INTO queue(${COLS}) VALUES(${COLS.map(()=>'?')})`,[d,new Date().toLocaleTimeString('th-TH'),...Object.keys(F).map(k=>/weigh|net/.test(k)?(data[k]===''?null:Number(data[k])):data[k])]);
+ delete $('warn').dataset.dup;await persist();$('dlg').close();$('day').value=d;list();show();say('บันทึกคิว '+data.queue_no+' แล้ว');
+}
+const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเครื่องไม่สำเร็จ กดสำรองฐานข้อมูลทันที'));
+
+/* ตาราง SQL Excel */
+const table=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
+const dayRows=()=>db.exec(`SELECT ${COLS} FROM queue WHERE work_date=? ORDER BY rowid`,[$('day').value])[0]?.values||[];
+function list(){const r=dayRows(),total=r.reduce((a,x)=>a+(x[COLS.indexOf('net')]||0),0);
+ $('sum').textContent=`${r.length} เที่ยว · สุทธิรวม ${total.toFixed(3)} ตัน`;$('list').innerHTML=r.length?table(HEAD,r):'ยังไม่มีข้อมูลของวันนี้'}
+async function runSQL(){if(!db)return;try{const r=db.exec($('sql').value);$('result').innerHTML=r.map(x=>table(x.columns,x.values)).join('')||'ทำคำสั่งแล้ว';await persist();list()}catch(e){$('result').textContent=e.message}}
+function download(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click()}
+function backup(){if(db)download(db.export(),'cane-'+today()+'.sqlite')}
+async function excel(){
+ const rows=db?dayRows():[];if(!rows.length)return say('ไม่มีข้อมูลของวันที่เลือก');
+ const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet($('day').value,{views:[{state:'frozen',ySplit:3}],pageSetup:{orientation:'landscape',fitToPage:true,fitToHeight:0}});
+ ws.mergeCells(1,1,1,HEAD.length);ws.getCell('A1').value='รายงานรับอ้อย KTIS 3 ประจำวันที่ '+$('day').value;ws.getCell('A1').font={size:16,bold:true};
+ ws.addRow([]);ws.addRow(HEAD);rows.forEach(r=>ws.addRow(r));
+ const end=ws.rowCount,sum=ws.addRow([]);sum.getCell(1).value='รวม '+rows.length+' เที่ยว';
+ ['weigh_in','weigh_out','net'].forEach(k=>{const i=COLS.indexOf(k)+1,L=ws.getColumn(i).letter;sum.getCell(i).value={formula:`SUM(${L}4:${L}${end})`};ws.getColumn(i).numFmt='#,##0.000'});
+ [12,11,10,14,20,11,34,22,11,11,11,50].forEach((w,i)=>ws.getColumn(i+1).width=w);
+ const thin={style:'thin',color:{argb:'FFD0D5DD'}};
+ for(let n=3;n<=sum.number;n++)for(let i=1;i<=HEAD.length;i++){const c=ws.getRow(n).getCell(i);c.border={top:thin,left:thin,bottom:thin,right:thin};
+  const bg=n===3?'FFEE6018':n===sum.number?'FFFDE8DC':n%2?'FFF4F5F8':null;if(bg)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}};
+  if(n===3)c.font={bold:true,color:{argb:'FFFFFFFF'}};if(n===sum.number)c.font={bold:true}}
+ ws.autoFilter={from:{row:3,column:1},to:{row:end,column:HEAD.length}};
+ download(await wb.xlsx.writeBuffer(),'รับอ้อย-'+$('day').value+'.xlsx');
+}
 </script></body></html>
