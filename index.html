@@ -83,12 +83,6 @@ body.sum main{max-width:900px}
 <section class="vs">
 <h2>สรุปประจำวัน</h2>
 <p id="sync" role="status">ยังไม่เปิดใช้ข้อมูลร่วม คนอื่นจะยังไม่เห็นรายการของเครื่องนี้</p>
-<details id="adm"><summary onclick="gate(event)">สำหรับผู้ดูแล (ตั้งค่าครั้งเดียว)</summary>
-<input id="surl" placeholder="Project URL (https://xxxx.supabase.co)">
-<input id="skey" placeholder="anon หรือ publishable key">
-<input id="scode" type="password" placeholder="รหัสทีม (ตรงกับใน setup.sql)">
-<button class="p big" onclick="connect()">บันทึกการตั้งค่าและซิงก์</button>
-<button class="big" onclick="share()">คัดลอกลิงก์ทีม (ส่งให้คนอื่นเปิดได้เลย)</button></details>
 <input type="date" id="day" onchange="list()">
 <p></p><div class="k" id="sum"></div>
 <button class="p big" onclick="report()">พิมพ์รายงาน A4 / บันทึก PDF</button>
@@ -98,19 +92,21 @@ body.sum main{max-width:900px}
 <h2 style="margin-top:16px">สรุปทุกวัน</h2><div class="scroll" id="byd"></div>
 <button class="p big" onclick="excel()">ส่งออก Excel</button>
 <button class="big" onclick="backup()">สำรองฐานข้อมูล</button>
+<button class="big" onclick="share()">คัดลอกลิงก์ระบบ</button>
+<button class="big" onclick="logout()">ออกจากระบบ</button>
 <details><summary>Run SQL (ตารางชื่อ queue)</summary>
 <textarea id="sql" rows="4">SELECT work_date, COUNT(*) เที่ยว, ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date</textarea>
 <button onclick="runSQL()">Run SQL</button><div class="scroll" id="result"></div></details>
 </section>
 </main>
 <div id="rpt"></div>
-<dialog id="pin"><h2 id="pt"></h2><input type="password" id="pv" autocomplete="off" onkeydown="if(event.key==='Enter')unlock()"><p id="pe" role="alert" style="color:#b91c1c"></p>
-<button class="p" onclick="unlock()">ตกลง</button> <button onclick="pin.close()">ปิด</button></dialog>
-<nav><button id="t0" class="p" onclick="tab(0)">สแกน</button><button id="t1" onclick="tab(1)">สรุป</button></nav>
+<dialog id="pin" oncancel="event.preventDefault()"><h2>เข้าสู่ระบบ</h2>
+<label>รหัสแอดมิน (รหัสในฐานข้อมูล)</label><input type="password" id="pv" onkeydown="if(event.key==='Enter')login()">
 
+<p id="pe" role="alert" style="color:#b91c1c"></p><button class="p big" onclick="login()">เข้าสู่ระบบ</button></dialog>
+<nav><button id="t0" class="p" onclick="tab(0)">สแกน</button><button id="t1" onclick="tab(1)">สรุป</button></nav>
 <dialog id="dlg"><h2>ตรวจสอบก่อนบันทึก</h2><div id="form"></div><p id="warn" style="color:#b91c1c"></p>
 <button class="p" onclick="save()">บันทึกส่ง</button> <button onclick="dlg.close()">ปิด</button></dialog>
-
 <script>
 const $=id=>document.getElementById(id);
 const F={queue_no:['เลขคิว','q'],status:['สถานะ','st'],plate:['ทะเบียน','plate'],plot:['แปลง','plot'],quota:['โควต้า','quota'],dump:['ดัมพ์','dump'],weigh_in:['ชั่งเข้า','win'],weigh_out:['ชั่งออก','wout'],net:['สุทธิ','net'],link:['ลิงก์','last']};
@@ -131,7 +127,8 @@ async function store(val){const d=await idb();return new Promise((ok,no)=>{const
   db.run(`CREATE TABLE IF NOT EXISTS queue(work_date TEXT,saved_at TEXT,queue_no TEXT,status TEXT,plate TEXT,plot TEXT,quota TEXT,dump TEXT,weigh_in REAL,weigh_out REAL,net REAL,link TEXT,UNIQUE(work_date,queue_no))`);
   db.run('CREATE TABLE IF NOT EXISTS pending(work_date TEXT,queue_no TEXT,UNIQUE(work_date,queue_no))');
   $('day').value=today();list();say('พร้อมสแกน');
-  $('surl').value=cfg.url||'';$('skey').value=cfg.key||'';$('scode').value=cfg.code||'';if(joined)db.run('INSERT OR REPLACE INTO pending SELECT work_date,queue_no FROM queue');sync();setInterval(sync,5000);document.addEventListener('visibilitychange',()=>document.hidden||sync());
+  try{$('pv').value=sessionStorage.getItem('code')||''}catch{}
+  const saved=$('pv').value;askLogin();if(saved){$('pv').value=saved;login()}setInterval(sync,5000);document.addEventListener('visibilitychange',()=>document.hidden||sync());
  }catch(e){say('เปิดฐานข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช: '+e.message)}
 })();
 
@@ -210,28 +207,37 @@ async function save(){
 const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเครื่องไม่สำเร็จ กดสำรองฐานข้อมูลทันที'));
 
 /* ซิงก์กับ Supabase: ส่งรายการที่ค้าง แล้วดึงรายการใหม่ */
-let cfg={},syncing=false,joined=false;try{cfg=JSON.parse(localStorage.getItem('cfg'))||{}}catch{}
-if(location.hash.startsWith('#team='))try{cfg=JSON.parse(atob(location.hash.slice(6)));localStorage.setItem('cfg',JSON.stringify(cfg));joined=true;history.replaceState(null,'',location.pathname)}catch{}
+let cfg={},syncing=false;try{cfg=JSON.parse(localStorage.getItem('cfg'))||{}}catch{}
+/* ฐานข้อมูลกลางของระบบ (publishable key ใส่ในหน้าเว็บได้ ข้อมูลป้องกันด้วย RLS และรหัสแอดมิน) */
+const DB={url:'https://ouiidxudnbscigzhfkvq.supabase.co',key:'sb_publishable_nhODQDqcW0bcVwVXq_opTA_wnhMigGC'};
+if(cfg.url!==DB.url)cfg={...DB};else cfg.key=DB.key;
 const hash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-function gate(e){if($('adm').open)return;e.preventDefault();$('pt').textContent=cfg.pin?'ใส่รหัส admin':'ตั้งรหัส admin ใหม่ (อย่างน้อย 4 ตัว)';$('pv').value=$('pe').textContent='';$('pin').showModal()}
-async function unlock(){const v=$('pv').value;if(!cfg.pin&&v.length<4)return $('pe').textContent='รหัสต้องมีอย่างน้อย 4 ตัว';
- const h=await hash(v);if(cfg.pin&&h!==cfg.pin)return $('pe').textContent='รหัสไม่ถูกต้อง';
- cfg.pin=h;try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch{}$('pin').close();$('adm').open=true}
-async function share(){if(!cfg.url)return say('ตั้งค่าก่อน');const u=location.href.split('#')[0]+'#team='+btoa(JSON.stringify(cfg));
- try{await navigator.clipboard.writeText(u);$('sync').textContent='คัดลอกลิงก์ทีมแล้ว'}catch{prompt('คัดลอกลิงก์นี้',u)}}
-function connect(){
- cfg={pin:cfg.pin,url:$('surl').value.trim().replace(/\/(rest\/v1\/?)?$/,''),key:$('skey').value.trim(),code:$('scode').value.trim()};
- try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch{}
- db.run('INSERT OR REPLACE INTO pending SELECT work_date,queue_no FROM queue');sync();
+const keep=()=>{try{localStorage.setItem('cfg',JSON.stringify({url:cfg.url,key:cfg.key,pin:cfg.pin}))}catch{}};
+const headers=()=>({apikey:cfg.key,'x-team-code':cfg.code,'Content-Type':'application/json',...(cfg.key.startsWith('eyJ')&&{Authorization:'Bearer '+cfg.key})});
+function askLogin(){$('pv').value='';if(!$('pin').open)$('pin').showModal()}
+async function login(){
+ const {url,key}=DB,code=$('pv').value.trim(),err=m=>$('pe').textContent=m;
+ if(!/^[!-~]+$/.test(code))return err('กรอกรหัส (ตัวอังกฤษหรือตัวเลข)');
+ cfg.code=code;err('กำลังตรวจสอบ…');
+ const h=await hash(code);let ok;
+ try{const r=await fetch(url+'/rest/v1/rpc/login',{method:'POST',headers:headers(),body:'{}'});
+  if(!r.ok)return cfg.code='',err(r.status===404?'ยังไม่ได้รัน SQL ฟังก์ชัน login':'ฐานข้อมูลตอบ '+r.status+' ตรวจ URL และ key');
+  ok=await r.json()===true}
+ catch{ok=cfg.pin===h} /* ออฟไลน์: เทียบกับรหัสที่เคยเข้าได้ */
+ if(!ok)return cfg.code='',err('รหัสไม่ถูกต้อง หรือต่ออินเทอร์เน็ตไม่ได้');
+ if(!cfg.pin)db.run('INSERT OR REPLACE INTO pending SELECT work_date,queue_no FROM queue');
+ cfg.pin=h;keep();try{sessionStorage.setItem('code',code)}catch{}err('');$('pin').close();sync();
 }
+function logout(){cfg.code='';try{sessionStorage.removeItem('code')}catch{}askLogin()}
+async function share(){const u=location.href.split('#')[0];
+ try{await navigator.clipboard.writeText(u);$('sync').textContent='คัดลอกลิงก์แล้ว'}catch{prompt('คัดลอกลิงก์นี้',u)}}
 async function api(query,opt={}){
- const h={apikey:cfg.key,'x-team-code':cfg.code,'Content-Type':'application/json',...opt.headers};
- if(cfg.key.startsWith('eyJ'))h.Authorization='Bearer '+cfg.key;
+  const h={...headers(),...opt.headers};
  const r=await fetch(cfg.url+'/rest/v1/queue?'+query,{...opt,headers:h});
  if(!r.ok)throw Error(r.status+' '+(await r.text()).slice(0,150));return r;
 }
 async function sync(){
- if(!db||!cfg.url||syncing)return;syncing=true;
+ if(!db||!cfg.code||syncing)return;syncing=true;
  try{
   const out=db.exec(`SELECT ${COLS.map(c=>'q.'+c)} FROM queue q JOIN pending p USING(work_date,queue_no) LIMIT 500`)[0]?.values||[];
   if(out.length){
