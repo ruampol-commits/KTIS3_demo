@@ -95,7 +95,7 @@ body.sum main{max-width:900px}
 <button class="big" onclick="share()">คัดลอกลิงก์ระบบ</button>
 <button class="big" onclick="logout()">ออกจากระบบ</button>
 <details><summary>Run SQL (ตารางชื่อ queue)</summary>
-<textarea id="sql" rows="4">SELECT work_date, COUNT(*) เที่ยว, ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date</textarea>
+<textarea id="sql" rows="4">SELECT work_date, COUNT(*) เที่ยว, ROUND(SUM(net),3) ตันสุทธิ FROM live GROUP BY work_date</textarea>
 <button onclick="runSQL()">Run SQL</button><div class="scroll" id="result"></div></details>
 </section>
 </main>
@@ -126,6 +126,7 @@ async function store(val){const d=await idb();return new Promise((ok,no)=>{const
   const old=await store();db=new SQL.Database(old);
   db.run(`CREATE TABLE IF NOT EXISTS queue(work_date TEXT,saved_at TEXT,queue_no TEXT,status TEXT,plate TEXT,plot TEXT,quota TEXT,dump TEXT,weigh_in REAL,weigh_out REAL,net REAL,link TEXT,UNIQUE(work_date,queue_no))`);
   db.run('CREATE TABLE IF NOT EXISTS pending(work_date TEXT,queue_no TEXT,UNIQUE(work_date,queue_no))');
+  db.run("CREATE VIEW IF NOT EXISTS live AS SELECT * FROM queue WHERE status IS NOT 'ลบแล้ว'");
   $('day').value=today();list();say('พร้อมสแกน');
   try{$('pv').value=sessionStorage.getItem('code')||''}catch{}
   const saved=$('pv').value;askLogin();if(saved){$('pv').value=saved;login()}setInterval(sync,5000);document.addEventListener('visibilitychange',()=>document.hidden||sync());
@@ -156,7 +157,9 @@ document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=
 async function ocr(blob){
  if(!blob||busy)return;busy=true;say('กำลังอ่านข้อความ… (ครั้งแรกโหลดภาษาไทยสักครู่)');
  try{const i=await createImageBitmap(blob),k=Math.min(2,2400/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;
-  const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.2)';x.drawImage(i,0,0,c.width,c.height);
+  const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);
+  /* ใช้ช่องสีน้ำเงิน ให้ตัวเลขสีส้มเข้มชัดขึ้น */
+  const im=x.getImageData(0,0,c.width,c.height),px=im.data;for(let j=0;j<px.length;j+=4)px[j]=px[j+1]=px[j+2];x.putImageData(im,0,0);
   const r=await Tesseract.recognize(c,'tha+eng');$('text').value=r.data.text;await copyText();review()}
  catch(e){say('อ่านภาพไม่สำเร็จ: '+e.message)}
  busy=false;
@@ -165,7 +168,7 @@ async function copyText(){const t=$('text');t.focus();t.select();try{await navig
 
 /* แยกข้อความลงช่อง */
 function parse(s){
- s=s.replace(/(\d)\s*,\s*(\d{3})\b/g,'$1.$2');
+ s=s.replace(/(\d)[ \t]*[.,·][ \t]*(\d{3})\b/g,'$1.$2');
  const th=w=>[...w].join('\\s*'),m=r=>s.match(r);
  const nums=s.match(/\b\d{1,3}\.\d{3}\b/g)||[];
  const p=m(/(?<![ก-๙])([ก-ฮ](?:[ \t]*[ก-ฮ]){0,2})[ \t]*\.?[ \t]*(\d{2})\s*-\s*(\d{4})\s*(\([^)\n]*\))?/);
@@ -190,16 +193,20 @@ function review(){if(!$('text').value.trim())return say('ยังไม่ม�
 /* ป๊อปอัปแก้ไข / บันทึก */
 function openForm(){
  $('form').innerHTML=Object.entries(F).map(([k,[n]])=>`<label>${n}<input id="f_${k}" value="${esc(data[k])}"></label>`).join('');
- check();$('form').oninput=check;if(!$('dlg').open)$('dlg').showModal();
+ check();$('form').oninput=e=>{if(e.target.id==='f_net')delete e.target.dataset.auto;check()};if(!$('dlg').open)$('dlg').showModal();
 }
-function check(){const v=k=>parseFloat($('f_'+k).value),d=v('weigh_in')-v('weigh_out')-v('net');
+function check(){
+ const a=parseFloat($('f_weigh_in').value),b=parseFloat($('f_weigh_out').value),n=$('f_net');
+ if((!n.value||n.dataset.auto)&&$('f_status').value!=='ชั่งเข้าแล้ว'){const ok=a>b&&b>0;n.value=ok?(a-b).toFixed(3):'';n.dataset.auto=ok?'1':''}
+ const v=k=>parseFloat($('f_'+k).value),d=v('weigh_in')-v('weigh_out')-v('net');
  let w=Math.abs(d)>0.0005?'น้ำหนักไม่ตรง: ชั่งเข้า − ชั่งออก ไม่เท่ากับสุทธิ':'';
  const u=$('f_link').value.match(/\/q\/(\d+)/);if(u&&u[1]!==$('f_queue_no').value)w+=' เลขคิวไม่ตรงกับลิงก์ ('+u[1]+')';
+ if(n.dataset.auto)w+=' สุทธิคำนวณจากชั่งเข้า − ชั่งออก โปรดตรวจกับหน้าเว็บ';
  $('warn').textContent=w}
 async function save(){
  if(!db)return;for(const k in F)data[k]=$('f_'+k).value.trim();
  if(!data.queue_no){$('warn').textContent='กรอกเลขคิวก่อนบันทึก';return}
- const d=today(),dup=db.exec('SELECT saved_at FROM queue WHERE work_date=? AND queue_no=?',[d,data.queue_no]);
+ const d=today(),dup=db.exec('SELECT saved_at FROM live WHERE work_date=? AND queue_no=?',[d,data.queue_no]);
  if(dup.length&&$('warn').dataset.dup!==data.queue_no){$('warn').dataset.dup=data.queue_no;$('warn').textContent=`มาแล้ว: คิว ${data.queue_no} บันทึกเมื่อ ${dup[0].values[0][0]} กด "บันทึกส่ง" อีกครั้งเพื่อบันทึกทับ`;return}
  db.run(`INSERT OR REPLACE INTO queue(${COLS}) VALUES(${COLS.map(()=>'?')})`,[d,new Date().toLocaleTimeString('th-TH'),...Object.keys(F).map(k=>/weigh|net/.test(k)?(data[k]===''?null:Number(data[k])):data[k])]);
  delete $('warn').dataset.dup;db.run('INSERT OR REPLACE INTO pending VALUES(?,?)',[d,data.queue_no]);await persist();sync();$('dlg').close();$('day').value=d;fresh=data.queue_no;show();tab(1);say('บันทึกคิว '+data.queue_no+' แล้ว');
@@ -265,20 +272,23 @@ async function sync(){
 
 /* ตาราง SQL Excel */
 const table=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
-const dayRows=()=>db.exec(`SELECT ${COLS} FROM queue WHERE work_date=? ORDER BY saved_at`,[$('day').value])[0]?.values||[];
+const dayRows=()=>db.exec(`SELECT ${COLS} FROM live WHERE work_date=? ORDER BY saved_at`,[$('day').value])[0]?.values||[];
 function list(){if(!db)return;const r=dayRows().reverse(),at=k=>COLS.indexOf(k),total=r.reduce((a,x)=>a+(x[at('net')]||0),0);
  $('sum').innerHTML=`<div>เที่ยว<b>${r.length}</b></div><div>ตันสุทธิ<b>${total.toFixed(3)}</b></div>`;
- $('list').innerHTML=r.map(x=>{const v=k=>esc(x[at(k)]??'-');return `<div class="r${x[at('queue_no')]===fresh?' new':''}"><div>คิว ${v('queue_no')} · ${v('saved_at')}<small>${v('quota')}</small><small>${v('plate')}</small></div><b>${x[at('net')]==null?'-':x[at('net')].toFixed(3)}</b></div>`}).join('')||'ยังไม่มีข้อมูลของวันนี้';
+ $('list').innerHTML=r.map(x=>{const v=k=>esc(x[at(k)]??'-');return `<div class="r${x[at('queue_no')]===fresh?' new':''}"><div>คิว ${v('queue_no')} · ${v('saved_at')}<small>${v('quota')}</small><small>${v('plate')}</small></div><b>${x[at('net')]==null?'-':x[at('net')].toFixed(3)}<br><button data-q="${v('queue_no')}" onclick="del(this.dataset.q)">ลบ</button></b></div>`}).join('')||'ยังไม่มีข้อมูลของวันนี้';
  const q=(sql,p)=>{const o=db.exec(sql,p)[0];return o?table(o.columns,o.values):'ยังไม่มีข้อมูล'};
- $('byq').innerHTML=q('SELECT quota โควต้า,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue WHERE work_date=? GROUP BY quota ORDER BY MAX(saved_at) DESC',[$('day').value]);
+ $('byq').innerHTML=q('SELECT quota โควต้า,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM live WHERE work_date=? GROUP BY quota ORDER BY MAX(saved_at) DESC',[$('day').value]);
  dash();
- $('byd').innerHTML=q('SELECT work_date,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date ORDER BY work_date DESC')}
+ $('byd').innerHTML=q('SELECT work_date,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM live GROUP BY work_date ORDER BY work_date DESC')}
 let fresh;
+async function del(no){const d=$('day').value;if(!confirm('ลบคิว '+no+' วันที่ '+d+' ?'))return;
+ db.run("UPDATE queue SET status='ลบแล้ว' WHERE work_date=? AND queue_no=?",[d,no]);db.run('INSERT OR REPLACE INTO pending VALUES(?,?)',[d,no]);
+ await persist();list();say('ลบคิว '+no+' แล้ว');sync()}
 const thd=d=>d.split('-').reverse().map((x,i)=>i===2?+x+543:x).join('/');
 const sel=(sql,p)=>db.exec(sql,p)[0]?.values||[];
 const bars=rows=>{const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([n,v,c])=>`<div class="bar"><span>${esc(n)}</span><span><i style="width:${v/max*100}%"></i></span><b>${v.toFixed(2)} ตัน (${c})</b></div>`).join('')||'ยังไม่มีข้อมูล'};
-const week=()=>sel('SELECT work_date,COALESCE(SUM(net),0),COUNT(*),AVG(net),MAX(net) FROM queue WHERE work_date<=? GROUP BY work_date ORDER BY work_date DESC LIMIT 7',[$('day').value]).reverse();
-const quotas=()=>sel("SELECT COALESCE(NULLIF(quota,''),'ไม่ระบุ'),COALESCE(SUM(net),0),COUNT(*),COUNT(DISTINCT plate) FROM queue WHERE work_date=? GROUP BY 1 ORDER BY 2 DESC",[$('day').value]);
+const week=()=>sel('SELECT work_date,COALESCE(SUM(net),0),COUNT(*),AVG(net),MAX(net) FROM live WHERE work_date<=? GROUP BY work_date ORDER BY work_date DESC LIMIT 7',[$('day').value]).reverse();
+const quotas=()=>sel("SELECT COALESCE(NULLIF(quota,''),'ไม่ระบุ'),COALESCE(SUM(net),0),COUNT(*),COUNT(DISTINCT plate) FROM live WHERE work_date=? GROUP BY 1 ORDER BY 2 DESC",[$('day').value]);
 function dash(){$('dash').innerHTML='<h2>ตันสุทธิ 7 วันที่มีข้อมูล</h2>'+bars(week().map(r=>[thd(r[0]),r[1],r[2]]))+'<h2>โควต้าสูงสุด 8 อันดับของวัน</h2>'+bars(quotas().slice(0,8))}
 function report(){if(!db)return;const r=dayRows(),at=k=>COLS.indexOf(k),f=v=>v==null?'-':Number(v).toFixed(3),total=r.reduce((a,x)=>a+(x[at('net')]||0),0),trucks=new Set(r.map(x=>x[at('plate')]).filter(Boolean)).size;
  const tb=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead>${rows.map(a=>`<tr>${a.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
