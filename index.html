@@ -154,13 +154,21 @@ async function capture(){
  finally{s?.getTracks().forEach(t=>t.stop())}
 }
 document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();ocr(f)}});
+let worker;
+async function read(img,psm){ /* 6 = อ่านตาราง, 3 = อ่านเลขคิวตัวใหญ่ */
+ worker=worker||Tesseract.createWorker(['tha','eng']).catch(e=>{worker=null;throw e});
+ const w=await worker;await w.setParameters({tessedit_pageseg_mode:psm});return w.recognize(img)}
 async function ocr(blob){
  if(!blob||busy)return;busy=true;say('กำลังอ่านข้อความ… (ครั้งแรกโหลดภาษาไทยสักครู่)');
  try{const i=await createImageBitmap(blob),k=Math.min(2,2400/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;
   const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);
   /* ใช้ช่องสีน้ำเงิน ให้ตัวเลขสีส้มเข้มชัดขึ้น */
   const im=x.getImageData(0,0,c.width,c.height),px=im.data;for(let j=0;j<px.length;j+=4)px[j]=px[j+1]=px[j+2];x.putImageData(im,0,0);
-  const r=await Tesseract.recognize(c,'tha+eng');$('text').value=r.data.text;await copyText();review()}
+  let t=(await read(c,'6')).data.text;
+  if(!/^\s*\d{6}\s*$/m.test(t)){ /* เลขคิวตัวใหญ่: อ่านซ้ำด้วยภาพเล็กลง */
+   const z=document.createElement('canvas'),f=Math.min(1,600/i.width);z.width=i.width*f;z.height=i.height*f;z.getContext('2d').drawImage(c,0,0,z.width,z.height);
+   const n=(await read(z,'3')).data.text.match(/^\s*(\d{6})\s*$/m);if(n)t=n[1]+'\n'+t}
+  $('text').value=t;await copyText();review()}
  catch(e){say('อ่านภาพไม่สำเร็จ: '+e.message)}
  busy=false;
 }
@@ -168,14 +176,17 @@ async function copyText(){const t=$('text');t.focus();t.select();try{await navig
 
 /* แยกข้อความลงช่อง */
 function parse(s){
+ s=s.replace(/\u0e4d\u0e32/g,'\u0e33');
  s=s.replace(/(\d)[ \t]*[.,·][ \t]*(\d{3})\b/g,'$1.$2');
  const th=w=>[...w].join('\\s*'),m=r=>s.match(r);
- const nums=s.match(/\b\d{1,3}\.\d{3}\b/g)||[];
+ /* แถวน้ำหนัก 3 ช่อง: ยอมให้จุดทศนิยมหาย เช่น 9500 = 9.500 */
+ const row=m(/^[^\d\n]{0,4}(\d{1,2}\.?\d{3})[^\d\n]+(\d{1,2}\.?\d{3})[^\d\n]+(\d{1,2}\.?\d{3})[^\d\n]*$/m);
+ const nums=row?row.slice(1).map(v=>v.includes('.')?v:v.slice(0,-3)+'.'+v.slice(-3)):s.match(/\b\d{1,3}\.\d{3}\b/g)||[];
  const p=m(/(?<![ก-๙])([ก-ฮ](?:[ \t]*[ก-ฮ]){0,2})[ \t]*\.?[ \t]*(\d{2})\s*-\s*(\d{4})\s*(\([^)\n]*\))?/);
  const q=m(/(\d{6})[^\dก-๙\n]*((?:น\s*า\s*[ยง]|น\s*\.\s*ส|บ\s*ร\s*ิ|ห\s*จ\s*ก)[^\n]*)/);
- const no=m(/^\s*(\d{6})\s*$/m)||m(/\b(\d{6})\b/);
+ const no=m(/^\s*(\d{6})\s*$/m);
  const bay=m(new RegExp(th('แท่น')+'\\s*(\\d+)')),seq=m(new RegExp(th('ลำดับเท')+'\\s*(\\d+)'));
- const out=m(new RegExp(th('ชั่งออกแล้ว'))),inn=m(new RegExp(th('ชั่งเข้าแล้ว')));
+ const plain=s.replace(/[\u0e48-\u0e4b\s]/g,''),out=plain.includes('ชังออกแลว'),inn=plain.includes('ชังเขาแลว');
  return{queue_no:no?.[1]||$('link').value.match(/\/q\/(\d+)/)?.[1]||'',
   status:out?'ชั่งออกแล้ว':inn?'ชั่งเข้าแล้ว':nums.length>2?'ชั่งออกแล้ว':'',
   plate:p?p[1].replace(/\s/g,'')+'.'+p[2]+'-'+p[3]+(p[4]||''):'',
@@ -209,7 +220,7 @@ async function save(){
  const d=today(),dup=db.exec('SELECT saved_at FROM live WHERE work_date=? AND queue_no=?',[d,data.queue_no]);
  if(dup.length&&$('warn').dataset.dup!==data.queue_no){$('warn').dataset.dup=data.queue_no;$('warn').textContent=`มาแล้ว: คิว ${data.queue_no} บันทึกเมื่อ ${dup[0].values[0][0]} กด "บันทึกส่ง" อีกครั้งเพื่อบันทึกทับ`;return}
  db.run(`INSERT OR REPLACE INTO queue(${COLS}) VALUES(${COLS.map(()=>'?')})`,[d,new Date().toLocaleTimeString('th-TH'),...Object.keys(F).map(k=>/weigh|net/.test(k)?(data[k]===''?null:Number(data[k])):data[k])]);
- delete $('warn').dataset.dup;db.run('INSERT OR REPLACE INTO pending VALUES(?,?)',[d,data.queue_no]);await persist();sync();$('dlg').close();$('day').value=d;fresh=data.queue_no;show();tab(1);say('บันทึกคิว '+data.queue_no+' แล้ว');
+ delete $('warn').dataset.dup;$('link').value='';db.run('INSERT OR REPLACE INTO pending VALUES(?,?)',[d,data.queue_no]);await persist();sync();$('dlg').close();$('day').value=d;fresh=data.queue_no;show();tab(1);say('บันทึกคิว '+data.queue_no+' แล้ว');
 }
 const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเครื่องไม่สำเร็จ กดสำรองฐานข้อมูลทันที'));
 
