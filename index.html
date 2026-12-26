@@ -75,6 +75,12 @@ input,textarea{font-size:16px}
 
 <section class="vs">
 <h2>สรุปประจำวัน</h2>
+<p id="sync" role="status">ยังไม่เชื่อมข้อมูลกลาง (ข้อมูลอยู่ในเครื่องนี้เท่านั้น)</p>
+<details><summary>ตั้งค่าเชื่อมมือถือกับคอม</summary>
+<input id="surl" placeholder="Project URL (https://xxxx.supabase.co)">
+<input id="skey" placeholder="anon หรือ publishable key">
+<input id="scode" type="password" placeholder="รหัสทีม (ตรงกับใน setup.sql)">
+<button class="p big" onclick="connect()">บันทึกการตั้งค่าและซิงก์</button></details>
 <input type="date" id="day" onchange="list()">
 <p></p><div class="k" id="sum"></div>
 <h2 style="margin-top:16px">รายการล่าสุด</h2><div id="list"></div>
@@ -110,7 +116,9 @@ async function store(val){const d=await idb();return new Promise((ok,no)=>{const
   SQL=await initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/'+f});
   const old=await store();db=new SQL.Database(old);
   db.run(`CREATE TABLE IF NOT EXISTS queue(work_date TEXT,saved_at TEXT,queue_no TEXT,status TEXT,plate TEXT,plot TEXT,quota TEXT,dump TEXT,weigh_in REAL,weigh_out REAL,net REAL,link TEXT,UNIQUE(work_date,queue_no))`);
+  db.run('CREATE TABLE IF NOT EXISTS pending(work_date TEXT,queue_no TEXT,UNIQUE(work_date,queue_no))');
   $('day').value=today();list();say('พร้อมสแกน');
+  $('surl').value=cfg.url||'';$('skey').value=cfg.key||'';$('scode').value=cfg.code||'';sync();setInterval(sync,15000);
  }catch(e){say('เปิดฐานข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช: '+e.message)}
 })();
 
@@ -184,18 +192,58 @@ async function save(){
  const d=today(),dup=db.exec('SELECT saved_at FROM queue WHERE work_date=? AND queue_no=?',[d,data.queue_no]);
  if(dup.length&&$('warn').dataset.dup!==data.queue_no){$('warn').dataset.dup=data.queue_no;$('warn').textContent=`มาแล้ว: คิว ${data.queue_no} บันทึกเมื่อ ${dup[0].values[0][0]} กด "บันทึกส่ง" อีกครั้งเพื่อบันทึกทับ`;return}
  db.run(`INSERT OR REPLACE INTO queue(${COLS}) VALUES(${COLS.map(()=>'?')})`,[d,new Date().toLocaleTimeString('th-TH'),...Object.keys(F).map(k=>/weigh|net/.test(k)?(data[k]===''?null:Number(data[k])):data[k])]);
- delete $('warn').dataset.dup;await persist();$('dlg').close();$('day').value=d;fresh=data.queue_no;show();tab(1);say('บันทึกคิว '+data.queue_no+' แล้ว');
+ delete $('warn').dataset.dup;db.run('INSERT OR REPLACE INTO pending VALUES(?,?)',[d,data.queue_no]);await persist();sync();$('dlg').close();$('day').value=d;fresh=data.queue_no;show();tab(1);say('บันทึกคิว '+data.queue_no+' แล้ว');
 }
 const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเครื่องไม่สำเร็จ กดสำรองฐานข้อมูลทันที'));
 
+/* ซิงก์กับ Supabase: ส่งรายการที่ค้าง แล้วดึงรายการใหม่ */
+let cfg={},syncing=false;try{cfg=JSON.parse(localStorage.getItem('cfg'))||{}}catch{}
+function connect(){
+ cfg={url:$('surl').value.trim().replace(/\/(rest\/v1\/?)?$/,''),key:$('skey').value.trim(),code:$('scode').value.trim()};
+ try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch{}
+ db.run('INSERT OR REPLACE INTO pending SELECT work_date,queue_no FROM queue');sync();
+}
+async function api(query,opt={}){
+ const h={apikey:cfg.key,'x-team-code':cfg.code,'Content-Type':'application/json',...opt.headers};
+ if(cfg.key.startsWith('eyJ'))h.Authorization='Bearer '+cfg.key;
+ const r=await fetch(cfg.url+'/rest/v1/queue?'+query,{...opt,headers:h});
+ if(!r.ok)throw Error(r.status+' '+(await r.text()).slice(0,150));return r;
+}
+async function sync(){
+ if(!db||!cfg.url||syncing)return;syncing=true;
+ try{
+  const out=db.exec(`SELECT ${COLS.map(c=>'q.'+c)} FROM queue q JOIN pending p USING(work_date,queue_no) LIMIT 500`)[0]?.values||[];
+  if(out.length){
+   await api('on_conflict=work_date,queue_no',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify(out.map(r=>Object.fromEntries(COLS.map((c,i)=>[c,r[i]]))))});
+   out.forEach(r=>db.run('DELETE FROM pending WHERE work_date=? AND queue_no=?',[r[0],r[2]]));
+  }
+  let since='1970-01-01T00:00:00Z',got=0,rows;
+  try{since=localStorage.getItem('since:'+cfg.url)||since}catch{}
+  const from=new Date(Date.parse(since)-60000).toISOString();
+  do{
+   rows=await(await api(`select=*&updated_at=gte.${from}&order=updated_at,work_date,queue_no&limit=1000&offset=${got}`)).json();
+   for(const x of rows){
+    if(!db.exec('SELECT 1 FROM pending WHERE work_date=? AND queue_no=?',[x.work_date,x.queue_no]).length)
+     db.run(`INSERT OR REPLACE INTO queue(${COLS}) VALUES(${COLS.map(()=>'?')})`,COLS.map(c=>x[c]));
+    since=x.updated_at;
+   }
+   got+=rows.length;
+  }while(rows.length===1000);
+  await persist();try{localStorage.setItem('since:'+cfg.url,since)}catch{}
+  list();const wait=db.exec('SELECT COUNT(*) FROM pending')[0].values[0][0];
+  $('sync').textContent=(wait?`รอส่ง ${wait} รายการ`:'ซิงก์แล้ว')+' · '+new Date().toLocaleTimeString('th-TH');
+ }catch(e){$('sync').textContent='ซิงก์ไม่สำเร็จ ข้อมูลยังอยู่ในเครื่อง: '+e.message}
+ syncing=false;
+}
+
 /* ตาราง SQL Excel */
 const table=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
-const dayRows=()=>db.exec(`SELECT ${COLS} FROM queue WHERE work_date=? ORDER BY rowid`,[$('day').value])[0]?.values||[];
+const dayRows=()=>db.exec(`SELECT ${COLS} FROM queue WHERE work_date=? ORDER BY saved_at`,[$('day').value])[0]?.values||[];
 function list(){if(!db)return;const r=dayRows().reverse(),at=k=>COLS.indexOf(k),total=r.reduce((a,x)=>a+(x[at('net')]||0),0);
  $('sum').innerHTML=`<div>เที่ยว<b>${r.length}</b></div><div>ตันสุทธิ<b>${total.toFixed(3)}</b></div>`;
  $('list').innerHTML=r.map(x=>{const v=k=>esc(x[at(k)]??'-');return `<div class="r${x[at('queue_no')]===fresh?' new':''}"><div>คิว ${v('queue_no')} · ${v('saved_at')}<small>${v('quota')}</small><small>${v('plate')}</small></div><b>${x[at('net')]==null?'-':x[at('net')].toFixed(3)}</b></div>`}).join('')||'ยังไม่มีข้อมูลของวันนี้';
  const q=(sql,p)=>{const o=db.exec(sql,p)[0];return o?table(o.columns,o.values):'ยังไม่มีข้อมูล'};
- $('byq').innerHTML=q('SELECT quota โควต้า,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue WHERE work_date=? GROUP BY quota ORDER BY MAX(rowid) DESC',[$('day').value]);
+ $('byq').innerHTML=q('SELECT quota โควต้า,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue WHERE work_date=? GROUP BY quota ORDER BY MAX(saved_at) DESC',[$('day').value]);
  $('byd').innerHTML=q('SELECT work_date,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date ORDER BY work_date DESC')}
 let fresh;
 function tab(n){document.body.classList.toggle('sum',!!n);$('t0').className=n?'':'p';$('t1').className=n?'p':'';if(n){stopCam();list()}scrollTo(0,0)}
