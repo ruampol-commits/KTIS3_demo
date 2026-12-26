@@ -83,7 +83,7 @@ body.sum main{max-width:900px}
 <section class="vs">
 <h2>สรุปประจำวัน</h2>
 <p id="sync" role="status">ยังไม่เปิดใช้ข้อมูลร่วม คนอื่นจะยังไม่เห็นรายการของเครื่องนี้</p>
-<details><summary>สำหรับผู้ดูแล (ตั้งค่าครั้งเดียว)</summary>
+<details id="adm"><summary onclick="gate(event)">สำหรับผู้ดูแล (ตั้งค่าครั้งเดียว)</summary>
 <input id="surl" placeholder="Project URL (https://xxxx.supabase.co)">
 <input id="skey" placeholder="anon หรือ publishable key">
 <input id="scode" type="password" placeholder="รหัสทีม (ตรงกับใน setup.sql)">
@@ -104,6 +104,8 @@ body.sum main{max-width:900px}
 </section>
 </main>
 <div id="rpt"></div>
+<dialog id="pin"><h2 id="pt"></h2><input type="password" id="pv" autocomplete="off" onkeydown="if(event.key==='Enter')unlock()"><p id="pe" role="alert" style="color:#b91c1c"></p>
+<button class="p" onclick="unlock()">ตกลง</button> <button onclick="pin.close()">ปิด</button></dialog>
 <nav><button id="t0" class="p" onclick="tab(0)">สแกน</button><button id="t1" onclick="tab(1)">สรุป</button></nav>
 
 <dialog id="dlg"><h2>ตรวจสอบก่อนบันทึก</h2><div id="form"></div><p id="warn" style="color:#b91c1c"></p>
@@ -210,10 +212,15 @@ const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเ�
 /* ซิงก์กับ Supabase: ส่งรายการที่ค้าง แล้วดึงรายการใหม่ */
 let cfg={},syncing=false,joined=false;try{cfg=JSON.parse(localStorage.getItem('cfg'))||{}}catch{}
 if(location.hash.startsWith('#team='))try{cfg=JSON.parse(atob(location.hash.slice(6)));localStorage.setItem('cfg',JSON.stringify(cfg));joined=true;history.replaceState(null,'',location.pathname)}catch{}
+const hash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function gate(e){if($('adm').open)return;e.preventDefault();$('pt').textContent=cfg.pin?'ใส่รหัส admin':'ตั้งรหัส admin ใหม่ (อย่างน้อย 4 ตัว)';$('pv').value=$('pe').textContent='';$('pin').showModal()}
+async function unlock(){const v=$('pv').value;if(!cfg.pin&&v.length<4)return $('pe').textContent='รหัสต้องมีอย่างน้อย 4 ตัว';
+ const h=await hash(v);if(cfg.pin&&h!==cfg.pin)return $('pe').textContent='รหัสไม่ถูกต้อง';
+ cfg.pin=h;try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch{}$('pin').close();$('adm').open=true}
 async function share(){if(!cfg.url)return say('ตั้งค่าก่อน');const u=location.href.split('#')[0]+'#team='+btoa(JSON.stringify(cfg));
  try{await navigator.clipboard.writeText(u);$('sync').textContent='คัดลอกลิงก์ทีมแล้ว'}catch{prompt('คัดลอกลิงก์นี้',u)}}
 function connect(){
- cfg={url:$('surl').value.trim().replace(/\/(rest\/v1\/?)?$/,''),key:$('skey').value.trim(),code:$('scode').value.trim()};
+ cfg={pin:cfg.pin,url:$('surl').value.trim().replace(/\/(rest\/v1\/?)?$/,''),key:$('skey').value.trim(),code:$('scode').value.trim()};
  try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch{}
  db.run('INSERT OR REPLACE INTO pending SELECT work_date,queue_no FROM queue');sync();
 }
