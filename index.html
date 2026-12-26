@@ -128,8 +128,9 @@ async function store(val){const d=await idb();return new Promise((ok,no)=>{const
   db.run('CREATE TABLE IF NOT EXISTS pending(work_date TEXT,queue_no TEXT,UNIQUE(work_date,queue_no))');
   db.run("CREATE VIEW IF NOT EXISTS live AS SELECT * FROM queue WHERE status IS NOT 'ลบแล้ว'");
   $('day').value=today();list();say('พร้อมสแกน');
-  try{$('pv').value=sessionStorage.getItem('code')||''}catch{}
-  const saved=$('pv').value;askLogin();if(saved){$('pv').value=saved;login()}setInterval(sync,5000);document.addEventListener('visibilitychange',()=>document.hidden||sync());
+  try{$('pv').value=localStorage.getItem('code')||''}catch{}
+  if(DB.code)$('pv').value=DB.code;
+  if($('pv').value)login();else askLogin();setInterval(sync,5000);document.addEventListener('visibilitychange',()=>document.hidden||sync());
  }catch(e){say('เปิดฐานข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช: '+e.message)}
 })();
 
@@ -227,7 +228,8 @@ const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเ�
 /* ซิงก์กับ Supabase: ส่งรายการที่ค้าง แล้วดึงรายการใหม่ */
 let cfg={},syncing=false;try{cfg=JSON.parse(localStorage.getItem('cfg'))||{}}catch{}
 /* ฐานข้อมูลกลางของระบบ (publishable key ใส่ในหน้าเว็บได้ ข้อมูลป้องกันด้วย RLS และรหัสแอดมิน) */
-const DB={url:'https://ouiidxudnbscigzhfkvq.supabase.co',key:'sb_publishable_nhODQDqcW0bcVwVXq_opTA_wnhMigGC'};
+/* ไม่อยากให้กรอกรหัสเลย: ใส่รหัสระหว่าง '' ด้านล่าง (ใครมีลิงก์เว็บจะเข้าได้ทันที) */
+const DB={code:'',url:'https://ouiidxudnbscigzhfkvq.supabase.co',key:'sb_publishable_nhODQDqcW0bcVwVXq_opTA_wnhMigGC'};
 if(cfg.url!==DB.url)cfg={...DB};else cfg.key=DB.key;
 const hash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const keep=()=>{try{localStorage.setItem('cfg',JSON.stringify({url:cfg.url,key:cfg.key,pin:cfg.pin}))}catch{}};
@@ -239,14 +241,14 @@ async function login(){
  cfg.code=code;err('กำลังตรวจสอบ…');
  const h=await hash(code);let ok;
  try{const r=await fetch(url+'/rest/v1/rpc/login',{method:'POST',headers:headers(),body:'{}'});
-  if(!r.ok)return cfg.code='',err(r.status===404?'ยังไม่ได้รัน SQL ฟังก์ชัน login':'ฐานข้อมูลตอบ '+r.status+' ตรวจ URL และ key');
+  if(!r.ok)return cfg.code='',$('pin').open||$('pin').showModal(),err(r.status===404?'ยังไม่ได้รัน SQL ฟังก์ชัน login':'ฐานข้อมูลตอบ '+r.status+' ตรวจ URL และ key');
   ok=await r.json()===true}
  catch{ok=cfg.pin===h} /* ออฟไลน์: เทียบกับรหัสที่เคยเข้าได้ */
- if(!ok)return cfg.code='',err('รหัสไม่ถูกต้อง หรือต่ออินเทอร์เน็ตไม่ได้');
+ if(!ok)return cfg.code='',$('pin').open||$('pin').showModal(),err('รหัสไม่ถูกต้อง หรือต่ออินเทอร์เน็ตไม่ได้');
  if(!cfg.pin)db.run('INSERT OR REPLACE INTO pending SELECT work_date,queue_no FROM queue');
- cfg.pin=h;keep();try{sessionStorage.setItem('code',code)}catch{}err('');$('pin').close();sync();
+ cfg.pin=h;keep();try{localStorage.setItem('code',code)}catch{}err('');$('pin').close();sync();
 }
-function logout(){cfg.code='';try{sessionStorage.removeItem('code')}catch{}askLogin()}
+function logout(){cfg.code='';try{localStorage.removeItem('code')}catch{}askLogin()}
 async function share(){const u=location.href.split('#')[0];
  try{await navigator.clipboard.writeText(u);$('sync').textContent='คัดลอกลิงก์แล้ว'}catch{prompt('คัดลอกลิงก์นี้',u)}}
 async function api(query,opt={}){
