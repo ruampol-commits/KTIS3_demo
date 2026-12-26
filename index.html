@@ -28,28 +28,38 @@ video{width:100%;border-radius:10px}#status{color:var(--o);font-weight:600;min-h
 th,td{border:1px solid var(--line);padding:5px 9px;text-align:left}th{background:var(--soft)}
 dialog{border:0;border-radius:18px;padding:20px;width:min(460px,94vw)}dialog::backdrop{background:#0008}
 dialog label{display:block;font-size:12px;color:var(--mute);margin-top:6px}
+main{max-width:620px;grid-template-columns:1fr;padding:10px 10px 90px}
+body:not(.sum) .vs,body.sum .vk{display:none}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+nav button{flex:1;padding:13px;font-size:16px}
+button,.btn{min-height:44px}.big{display:block;width:100%;text-align:center;padding:13px;font-size:16px}
+input,textarea{font-size:16px}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k div{background:#fde8dc;border-radius:12px;padding:10px;color:var(--o)}.k b{display:block;font-size:26px}
+.r{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px}
+.r small{display:block;color:var(--mute)}.r>b{color:var(--o);font-size:19px;white-space:nowrap}
+.new{border-color:var(--ok);background:#ecfdf3}summary{cursor:pointer;font-weight:600;padding:6px 0}
 </style></head><body>
 <main>
-<section class="wide"><h1>ระบบสแกนคิวอ้อย KTIS 3</h1><div id="status" role="status">กำลังเตรียมระบบ…</div></section>
+<section><h1>ระบบสแกนคิวอ้อย KTIS 3</h1><div id="status" role="status">กำลังเตรียมระบบ…</div></section>
 
-<section>
+<section class="vk">
 <h2>1. สแกนคิวอาร์</h2>
-<button class="p" onclick="camera()">เปิดกล้องสแกน</button>
-<label class="btn">เลือกรูปสลิป<input type="file" accept="image/*" hidden onchange="qrFile(this.files[0]);this.value=''"></label>
+<button class="p big" onclick="camera()">เปิดกล้องสแกน</button>
+<label class="btn big">เลือกรูปสลิป<input type="file" accept="image/*" hidden onchange="qrFile(this.files[0]);this.value=''"></label>
 <video id="v" playsinline hidden></video>
 <p><input id="link" placeholder="ลิงก์จากคิวอาร์ (สแกนหรือวางเอง)"></p>
-<button onclick="openLink()">เปิดหน้าลิงก์</button>
+<button class="big" onclick="openLink()">เปิดหน้าลิงก์</button>
 <h2 style="margin-top:18px">2. จับภาพหน้าลิงก์</h2>
-<button class="p" onclick="capture()">แคปหน้าจอแล้วอ่าน</button>
-<label class="btn">เลือกภาพแคป<input type="file" accept="image/*" hidden onchange="ocr(this.files[0]);this.value=''"></label>
-<p style="color:var(--mute);font-size:13px">หรือกด Win+Shift+S ครอบเฉพาะหน้าคิว แล้วกด Ctrl+V ที่หน้านี้</p>
+<button class="p big" id="cap" onclick="capture()">แคปหน้าจอแล้วอ่าน</button>
+<label class="btn p big">เลือกภาพแคป<input type="file" accept="image/*" hidden onchange="ocr(this.files[0]);this.value=''"></label>
+<p style="color:var(--mute);font-size:13px">มือถือ: เปิดหน้าลิงก์ แคปหน้าจอ กลับมาหน้านี้ แล้วกด "เลือกภาพแคป"</p>
 <h2>3. ข้อความที่อ่านได้</h2>
 <textarea id="text" rows="12"></textarea>
 <button onclick="copyText()">คลุมดำและคัดลอก</button>
 <button onclick="review()">จับข้อความลงช่องอีกครั้ง</button>
 </section>
 
-<section>
+<section class="vk">
 <small>สถานะคิว</small><div id="q">------</div><span class="badge" id="st">รอสแกน</span>
 <div class="steps" id="steps"><div>คิว</div><div>ชั่งเข้า</div><div>ดัมพ์</div><div>ชั่งออก</div></div>
 <h2>ข้อมูลรถและอ้อย</h2>
@@ -63,17 +73,21 @@ dialog label{display:block;font-size:12px;color:var(--mute);margin-top:6px}
 <button class="p" onclick="openForm()">ตรวจสอบและบันทึก</button>
 </section>
 
-<section class="wide">
-<h2>ข้อมูลประจำวัน</h2>
-<input type="date" id="day" style="width:auto" onchange="list()">
-<button class="p" onclick="excel()">ส่งออก Excel</button>
-<button onclick="backup()">สำรองฐานข้อมูล</button>
-<p id="sum"></p><div class="scroll" id="list"></div>
-<h2 style="margin-top:18px">Run SQL (ตารางชื่อ queue)</h2>
-<textarea id="sql" rows="3">SELECT work_date, COUNT(*) เที่ยว, ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date</textarea>
-<button onclick="runSQL()">Run SQL</button><div class="scroll" id="result"></div>
+<section class="vs">
+<h2>สรุปประจำวัน</h2>
+<input type="date" id="day" onchange="list()">
+<p></p><div class="k" id="sum"></div>
+<h2 style="margin-top:16px">รายการล่าสุด</h2><div id="list"></div>
+<h2 style="margin-top:16px">สรุปตามโควต้า</h2><div class="scroll" id="byq"></div>
+<h2 style="margin-top:16px">สรุปทุกวัน</h2><div class="scroll" id="byd"></div>
+<button class="p big" onclick="excel()">ส่งออก Excel</button>
+<button class="big" onclick="backup()">สำรองฐานข้อมูล</button>
+<details><summary>Run SQL (ตารางชื่อ queue)</summary>
+<textarea id="sql" rows="4">SELECT work_date, COUNT(*) เที่ยว, ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date</textarea>
+<button onclick="runSQL()">Run SQL</button><div class="scroll" id="result"></div></details>
 </section>
 </main>
+<nav><button id="t0" class="p" onclick="tab(0)">สแกน</button><button id="t1" onclick="tab(1)">สรุป</button></nav>
 
 <dialog id="dlg"><h2>ตรวจสอบก่อนบันทึก</h2><div id="form"></div><p id="warn" style="color:#b91c1c"></p>
 <button class="p" onclick="save()">บันทึกส่ง</button> <button onclick="dlg.close()">ปิด</button></dialog>
@@ -170,15 +184,22 @@ async function save(){
  const d=today(),dup=db.exec('SELECT saved_at FROM queue WHERE work_date=? AND queue_no=?',[d,data.queue_no]);
  if(dup.length&&$('warn').dataset.dup!==data.queue_no){$('warn').dataset.dup=data.queue_no;$('warn').textContent=`มาแล้ว: คิว ${data.queue_no} บันทึกเมื่อ ${dup[0].values[0][0]} กด "บันทึกส่ง" อีกครั้งเพื่อบันทึกทับ`;return}
  db.run(`INSERT OR REPLACE INTO queue(${COLS}) VALUES(${COLS.map(()=>'?')})`,[d,new Date().toLocaleTimeString('th-TH'),...Object.keys(F).map(k=>/weigh|net/.test(k)?(data[k]===''?null:Number(data[k])):data[k])]);
- delete $('warn').dataset.dup;await persist();$('dlg').close();$('day').value=d;list();show();say('บันทึกคิว '+data.queue_no+' แล้ว');
+ delete $('warn').dataset.dup;await persist();$('dlg').close();$('day').value=d;fresh=data.queue_no;show();tab(1);say('บันทึกคิว '+data.queue_no+' แล้ว');
 }
 const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเครื่องไม่สำเร็จ กดสำรองฐานข้อมูลทันที'));
 
 /* ตาราง SQL Excel */
 const table=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
 const dayRows=()=>db.exec(`SELECT ${COLS} FROM queue WHERE work_date=? ORDER BY rowid`,[$('day').value])[0]?.values||[];
-function list(){const r=dayRows(),total=r.reduce((a,x)=>a+(x[COLS.indexOf('net')]||0),0);
- $('sum').textContent=`${r.length} เที่ยว · สุทธิรวม ${total.toFixed(3)} ตัน`;$('list').innerHTML=r.length?table(HEAD,r):'ยังไม่มีข้อมูลของวันนี้'}
+function list(){if(!db)return;const r=dayRows().reverse(),at=k=>COLS.indexOf(k),total=r.reduce((a,x)=>a+(x[at('net')]||0),0);
+ $('sum').innerHTML=`<div>เที่ยว<b>${r.length}</b></div><div>ตันสุทธิ<b>${total.toFixed(3)}</b></div>`;
+ $('list').innerHTML=r.map(x=>{const v=k=>esc(x[at(k)]??'-');return `<div class="r${x[at('queue_no')]===fresh?' new':''}"><div>คิว ${v('queue_no')} · ${v('saved_at')}<small>${v('quota')}</small><small>${v('plate')}</small></div><b>${x[at('net')]==null?'-':x[at('net')].toFixed(3)}</b></div>`}).join('')||'ยังไม่มีข้อมูลของวันนี้';
+ const q=(sql,p)=>{const o=db.exec(sql,p)[0];return o?table(o.columns,o.values):'ยังไม่มีข้อมูล'};
+ $('byq').innerHTML=q('SELECT quota โควต้า,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue WHERE work_date=? GROUP BY quota ORDER BY MAX(rowid) DESC',[$('day').value]);
+ $('byd').innerHTML=q('SELECT work_date,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date ORDER BY work_date DESC')}
+let fresh;
+function tab(n){document.body.classList.toggle('sum',!!n);$('t0').className=n?'':'p';$('t1').className=n?'p':'';if(n){stopCam();list()}scrollTo(0,0)}
+if(!navigator.mediaDevices?.getDisplayMedia||/Android|iPhone|iPad/i.test(navigator.userAgent))$('cap').hidden=true;
 async function runSQL(){if(!db)return;try{const r=db.exec($('sql').value);$('result').innerHTML=r.map(x=>table(x.columns,x.values)).join('')||'ทำคำสั่งแล้ว';await persist();list()}catch(e){$('result').textContent=e.message}}
 function download(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click()}
 function backup(){if(db)download(db.export(),'cane-'+today()+'.sqlite')}
