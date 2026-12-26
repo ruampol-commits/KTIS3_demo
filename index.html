@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ระบบสแกนคิวอ้อย KTIS 3</title>
+<title>ระบบบันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</title>
 <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
@@ -38,9 +38,16 @@ input,textarea{font-size:16px}
 .r{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px}
 .r small{display:block;color:var(--mute)}.r>b{color:var(--o);font-size:19px;white-space:nowrap}
 .new{border-color:var(--ok);background:#ecfdf3}summary{cursor:pointer;font-weight:600;padding:6px 0}
+body.sum main{max-width:900px}
+.head{background:#14285a;color:#fff;border-radius:12px;padding:12px;text-align:center;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:minmax(70px,35%) 1fr auto;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bar i{display:block;height:16px;border-radius:4px;background:var(--o)}
+#rpt{display:none}
+@page{size:A4;margin:10mm}
+@media print{body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}main,nav,dialog{display:none!important}#rpt{display:block;font-size:11px}#rpt table{white-space:normal;font-size:10px}#rpt h2{margin:12px 0 4px;font-size:13px}tr{break-inside:avoid}thead{display:table-header-group}}
 </style></head><body>
 <main>
-<section><h1>ระบบสแกนคิวอ้อย KTIS 3</h1><div id="status" role="status">กำลังเตรียมระบบ…</div></section>
+<section><h1>ระบบบันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</h1><div id="status" role="status">กำลังเตรียมระบบ…</div></section>
 
 <section class="vk">
 <h2>1. สแกนคิวอาร์</h2>
@@ -75,14 +82,17 @@ input,textarea{font-size:16px}
 
 <section class="vs">
 <h2>สรุปประจำวัน</h2>
-<p id="sync" role="status">ยังไม่เชื่อมข้อมูลกลาง (ข้อมูลอยู่ในเครื่องนี้เท่านั้น)</p>
-<details><summary>ตั้งค่าเชื่อมมือถือกับคอม</summary>
+<p id="sync" role="status">ยังไม่เปิดใช้ข้อมูลร่วม คนอื่นจะยังไม่เห็นรายการของเครื่องนี้</p>
+<details><summary>สำหรับผู้ดูแล (ตั้งค่าครั้งเดียว)</summary>
 <input id="surl" placeholder="Project URL (https://xxxx.supabase.co)">
 <input id="skey" placeholder="anon หรือ publishable key">
 <input id="scode" type="password" placeholder="รหัสทีม (ตรงกับใน setup.sql)">
-<button class="p big" onclick="connect()">บันทึกการตั้งค่าและซิงก์</button></details>
+<button class="p big" onclick="connect()">บันทึกการตั้งค่าและซิงก์</button>
+<button class="big" onclick="share()">คัดลอกลิงก์ทีม (ส่งให้คนอื่นเปิดได้เลย)</button></details>
 <input type="date" id="day" onchange="list()">
 <p></p><div class="k" id="sum"></div>
+<button class="p big" onclick="report()">พิมพ์รายงาน A4 / บันทึก PDF</button>
+<div id="dash"></div>
 <h2 style="margin-top:16px">รายการล่าสุด</h2><div id="list"></div>
 <h2 style="margin-top:16px">สรุปตามโควต้า</h2><div class="scroll" id="byq"></div>
 <h2 style="margin-top:16px">สรุปทุกวัน</h2><div class="scroll" id="byd"></div>
@@ -93,6 +103,7 @@ input,textarea{font-size:16px}
 <button onclick="runSQL()">Run SQL</button><div class="scroll" id="result"></div></details>
 </section>
 </main>
+<div id="rpt"></div>
 <nav><button id="t0" class="p" onclick="tab(0)">สแกน</button><button id="t1" onclick="tab(1)">สรุป</button></nav>
 
 <dialog id="dlg"><h2>ตรวจสอบก่อนบันทึก</h2><div id="form"></div><p id="warn" style="color:#b91c1c"></p>
@@ -118,7 +129,7 @@ async function store(val){const d=await idb();return new Promise((ok,no)=>{const
   db.run(`CREATE TABLE IF NOT EXISTS queue(work_date TEXT,saved_at TEXT,queue_no TEXT,status TEXT,plate TEXT,plot TEXT,quota TEXT,dump TEXT,weigh_in REAL,weigh_out REAL,net REAL,link TEXT,UNIQUE(work_date,queue_no))`);
   db.run('CREATE TABLE IF NOT EXISTS pending(work_date TEXT,queue_no TEXT,UNIQUE(work_date,queue_no))');
   $('day').value=today();list();say('พร้อมสแกน');
-  $('surl').value=cfg.url||'';$('skey').value=cfg.key||'';$('scode').value=cfg.code||'';sync();setInterval(sync,15000);
+  $('surl').value=cfg.url||'';$('skey').value=cfg.key||'';$('scode').value=cfg.code||'';if(joined)db.run('INSERT OR REPLACE INTO pending SELECT work_date,queue_no FROM queue');sync();setInterval(sync,5000);document.addEventListener('visibilitychange',()=>document.hidden||sync());
  }catch(e){say('เปิดฐานข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช: '+e.message)}
 })();
 
@@ -158,7 +169,7 @@ function parse(s){
  s=s.replace(/(\d)\s*,\s*(\d{3})\b/g,'$1.$2');
  const th=w=>[...w].join('\\s*'),m=r=>s.match(r);
  const nums=s.match(/\b\d{1,3}\.\d{3}\b/g)||[];
- const p=m(/([ก-ฮ](?:\s*[ก-ฮ]){0,2})\s*\.?\s*(\d{2})\s*-\s*(\d{4})\s*(\([^)\n]*\))?/);
+ const p=m(/(?<![ก-๙])([ก-ฮ](?:[ \t]*[ก-ฮ]){0,2})[ \t]*\.?[ \t]*(\d{2})\s*-\s*(\d{4})\s*(\([^)\n]*\))?/);
  const q=m(/(\d{6})[^\dก-๙\n]*((?:น\s*า\s*[ยง]|น\s*\.\s*ส|บ\s*ร\s*ิ|ห\s*จ\s*ก)[^\n]*)/);
  const no=m(/^\s*(\d{6})\s*$/m)||m(/\b(\d{6})\b/);
  const bay=m(new RegExp(th('แท่น')+'\\s*(\\d+)')),seq=m(new RegExp(th('ลำดับเท')+'\\s*(\\d+)'));
@@ -197,7 +208,10 @@ async function save(){
 const persist=()=>store(db.export()).catch(()=>say('บันทึกลงเครื่องไม่สำเร็จ กดสำรองฐานข้อมูลทันที'));
 
 /* ซิงก์กับ Supabase: ส่งรายการที่ค้าง แล้วดึงรายการใหม่ */
-let cfg={},syncing=false;try{cfg=JSON.parse(localStorage.getItem('cfg'))||{}}catch{}
+let cfg={},syncing=false,joined=false;try{cfg=JSON.parse(localStorage.getItem('cfg'))||{}}catch{}
+if(location.hash.startsWith('#team='))try{cfg=JSON.parse(atob(location.hash.slice(6)));localStorage.setItem('cfg',JSON.stringify(cfg));joined=true;history.replaceState(null,'',location.pathname)}catch{}
+async function share(){if(!cfg.url)return say('ตั้งค่าก่อน');const u=location.href.split('#')[0]+'#team='+btoa(JSON.stringify(cfg));
+ try{await navigator.clipboard.writeText(u);$('sync').textContent='คัดลอกลิงก์ทีมแล้ว'}catch{prompt('คัดลอกลิงก์นี้',u)}}
 function connect(){
  cfg={url:$('surl').value.trim().replace(/\/(rest\/v1\/?)?$/,''),key:$('skey').value.trim(),code:$('scode').value.trim()};
  try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch{}
@@ -244,8 +258,24 @@ function list(){if(!db)return;const r=dayRows().reverse(),at=k=>COLS.indexOf(k),
  $('list').innerHTML=r.map(x=>{const v=k=>esc(x[at(k)]??'-');return `<div class="r${x[at('queue_no')]===fresh?' new':''}"><div>คิว ${v('queue_no')} · ${v('saved_at')}<small>${v('quota')}</small><small>${v('plate')}</small></div><b>${x[at('net')]==null?'-':x[at('net')].toFixed(3)}</b></div>`}).join('')||'ยังไม่มีข้อมูลของวันนี้';
  const q=(sql,p)=>{const o=db.exec(sql,p)[0];return o?table(o.columns,o.values):'ยังไม่มีข้อมูล'};
  $('byq').innerHTML=q('SELECT quota โควต้า,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue WHERE work_date=? GROUP BY quota ORDER BY MAX(saved_at) DESC',[$('day').value]);
+ dash();
  $('byd').innerHTML=q('SELECT work_date,COUNT(*) เที่ยว,ROUND(SUM(net),3) ตันสุทธิ FROM queue GROUP BY work_date ORDER BY work_date DESC')}
 let fresh;
+const thd=d=>d.split('-').reverse().map((x,i)=>i===2?+x+543:x).join('/');
+const sel=(sql,p)=>db.exec(sql,p)[0]?.values||[];
+const bars=rows=>{const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([n,v,c])=>`<div class="bar"><span>${esc(n)}</span><span><i style="width:${v/max*100}%"></i></span><b>${v.toFixed(2)} ตัน (${c})</b></div>`).join('')||'ยังไม่มีข้อมูล'};
+const week=()=>sel('SELECT work_date,COALESCE(SUM(net),0),COUNT(*),AVG(net),MAX(net) FROM queue WHERE work_date<=? GROUP BY work_date ORDER BY work_date DESC LIMIT 7',[$('day').value]).reverse();
+const quotas=()=>sel("SELECT COALESCE(NULLIF(quota,''),'ไม่ระบุ'),COALESCE(SUM(net),0),COUNT(*),COUNT(DISTINCT plate) FROM queue WHERE work_date=? GROUP BY 1 ORDER BY 2 DESC",[$('day').value]);
+function dash(){$('dash').innerHTML='<h2>ตันสุทธิ 7 วันที่มีข้อมูล</h2>'+bars(week().map(r=>[thd(r[0]),r[1],r[2]]))+'<h2>โควต้าสูงสุด 8 อันดับของวัน</h2>'+bars(quotas().slice(0,8))}
+function report(){if(!db)return;const r=dayRows(),at=k=>COLS.indexOf(k),f=v=>v==null?'-':Number(v).toFixed(3),total=r.reduce((a,x)=>a+(x[at('net')]||0),0),trucks=new Set(r.map(x=>x[at('plate')]).filter(Boolean)).size;
+ const tb=(h,rows)=>`<table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead>${rows.map(a=>`<tr>${a.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
+ $('rpt').innerHTML=`<div class="head"><h1>ระบบบันทึกข้อมูลรถบรรทุกอ้อยยอดยาว</h1>KTIS 3 · รายงานประจำวันที่ ${thd($('day').value)}</div>
+ <div class="k" style="grid-template-columns:repeat(4,1fr)">${[['เที่ยว',r.length],['รถ (คัน)',trucks],['ตันสุทธิ',total.toFixed(3)],['เฉลี่ยตัน/เที่ยว',f(r.length?total/r.length:0)]].map(([n,v])=>`<div>${n}<b>${v}</b></div>`).join('')}</div>
+ <h2>สรุป 7 วันล่าสุด</h2>${tb(['วันที่','เที่ยว','ตันสุทธิ','เฉลี่ย','สูงสุด'],week().map(x=>[thd(x[0]),x[2],f(x[1]),f(x[3]),f(x[4])]))}
+ <h2>สรุปตามโควต้า</h2>${tb(['โควต้า','เที่ยว','รถ','ตันสุทธิ'],quotas().map(x=>[x[0],x[2],x[3],f(x[1])]))}
+ <h2>รายการรถประจำวัน</h2>${tb(['เวลา','คิว','ทะเบียน','แปลง','โควต้า','ชั่งเข้า','ชั่งออก','สุทธิ'],r.map(x=>[x[at('saved_at')],x[at('queue_no')],x[at('plate')],x[at('plot')],x[at('quota')],f(x[at('weigh_in')]),f(x[at('weigh_out')]),f(x[at('net')])]))}
+ <p style="margin-top:28px">ผู้จัดทำ ........................................ &nbsp; ผู้ตรวจสอบ ........................................</p>`;
+ window.print()}
 function tab(n){document.body.classList.toggle('sum',!!n);$('t0').className=n?'':'p';$('t1').className=n?'p':'';if(n){stopCam();list()}scrollTo(0,0)}
 if(!navigator.mediaDevices?.getDisplayMedia||/Android|iPhone|iPad/i.test(navigator.userAgent))$('cap').hidden=true;
 async function runSQL(){if(!db)return;try{const r=db.exec($('sql').value);$('result').innerHTML=r.map(x=>table(x.columns,x.values)).join('')||'ทำคำสั่งแล้ว';await persist();list()}catch(e){$('result').textContent=e.message}}
